@@ -13,6 +13,7 @@ mkdir -pv "$ROOTFS_DIR/sbin" "$ROOTFS_DIR/tmp"
 chmod 1777 "$ROOTFS_DIR/tmp"
 ln -sfv /usr/lib/systemd/systemd "$ROOTFS_DIR/sbin/init"
 chmod -v +x "$ROOTFS_DIR/init"
+ldconfig -r "$ROOTFS_DIR"
 
 echo "[2/4] Staging rootfs and stripping debug symbols (keeps full GCC + systemd)..."
 rm -rf "$STAGE_DIR"

@@ -31,3 +31,9 @@ Examples:
 - Quick read-only audits (`rootfs` / `src` checks, `gitk` inspection).
 - Building and test-booting the ISO / initrd (`./run-qemu.sh`, `./make-iso.sh`).
 - Minor script/chore tweaks (`chore(qemu): ...`) that do not alter installed `rootfs` packages.
+
+## 5. Build Channels (`nightly` -> `developer` -> `beta` -> `main` [stable])
+- `nightly`   — Bleeding-edge experiments and daily snapshots.
+- `developer` — Integration hub where `feature/*` and `fix/*` MRs land first.
+- `beta`      — Release candidates promoted from `developer` after passing `./audit-rootfs.sh` and QEMU boot (`0 failed units`).
+- `main`      — **Stable** channel; only receives tested `--no-ff` merges from `beta` with version tags (`v0.x-stable`).
