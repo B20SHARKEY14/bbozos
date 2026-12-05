@@ -1,0 +1,19 @@
+pkgname="ccrtp"
+pkgver="2.1.2"
+pkgrel="1"
+pkgdesc="Package ccrtp"
+arch="x86_64"
+last_updated="unknown"
+mirror="gnu"
+depends=""
+
+build() {
+  cd "$SRCDIR/"*
+  [ -x ./configure ] && ./configure --prefix=/usr CC="gcc --sysroot=$SYSROOT"
+  make -j"$(nproc)"
+}
+
+package() {
+  cd "$SRCDIR/"*
+  make DESTDIR="$PKGDIR" install
+}

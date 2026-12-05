@@ -1,0 +1,19 @@
+pkgname="java-training-wheels"
+pkgver="2.8"
+pkgrel="1"
+pkgdesc="Package java-training-wheels"
+arch="x86_64"
+last_updated="unknown"
+mirror="gnu"
+depends=""
+
+build() {
+  cd "$SRCDIR/"*
+  [ -x ./configure ] && ./configure --prefix=/usr CC="gcc --sysroot=$SYSROOT"
+  make -j"$(nproc)"
+}
+
+package() {
+  cd "$SRCDIR/"*
+  make DESTDIR="$PKGDIR" install
+}
