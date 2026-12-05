@@ -27,3 +27,4 @@ rootfs/proc/
 rootfs/sys/
 rootfs/run/
 rootfs/tmp/
+.initrd-stage/
