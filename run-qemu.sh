@@ -9,7 +9,8 @@ INITRD_OUT="$WORK_DIR/initrd.img"
 ISO_OUT="$WORK_DIR/bbozos-x86_64.iso"
 
 echo "[1/4] Verifying /sbin/init -> systemd..."
-mkdir -pv "$ROOTFS_DIR/sbin"
+mkdir -pv "$ROOTFS_DIR/sbin" "$ROOTFS_DIR/tmp"
+chmod 1777 "$ROOTFS_DIR/tmp"
 ln -sfv /usr/lib/systemd/systemd "$ROOTFS_DIR/sbin/init"
 chmod -v +x "$ROOTFS_DIR/init"
 
@@ -21,12 +22,19 @@ rm -rf "$STAGE_DIR/usr/share/man" "$STAGE_DIR/usr/share/doc" "$STAGE_DIR/usr/sha
 find "$STAGE_DIR" -type f \( -executable -o -name "*.so*" \) -exec strip --strip-unneeded {} + 2>/dev/null || true
 echo "Staged rootfs unpacked size: $(du -sh "$STAGE_DIR" | cut -f1)"
 
-echo "[3/4] Packing staged rootfs into initrd.img..."
-(
-    cd "$STAGE_DIR"
-    find . -print0 | cpio --null -o --format=newc --dot | gzip -1 > "$INITRD_OUT"
+echo "[3/4] Creating /dev nodes under fakeroot and packing initrd.img..."
+fakeroot -- bash -c '
+    cd "'"$STAGE_DIR"'"
+    mkdir -p dev
+    mknod -m 666 dev/null c 1 3
+    mknod -m 666 dev/zero c 1 5
+    mknod -m 600 dev/console c 5 1
+    mknod -m 666 dev/tty c 5 0
+    mknod -m 666 dev/urandom c 1 9
+    chown -R 0:0 .
+    find . -print0 | cpio --null -o --format=newc --dot | gzip -1 > "'"$INITRD_OUT"'"
     echo ""
-)
+'
 rm -rf "$STAGE_DIR"
 ls -lh "$INITRD_OUT"
 
