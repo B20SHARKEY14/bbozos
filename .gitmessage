@@ -1,0 +1,3 @@
+# <type>(<scope>): <summary under 72 chars>
+# Types: feat | fix | boot | chore
+# Example: feat(ncurses): install ncurses-6.6 into rootfs

@@ -1,0 +1,33 @@
+# bbozos GNU/Linux Git & Commit Rules
+
+## 1. Branch Naming
+- `feature/<name>` — New packages, services, or subsystems (e.g. `feature/core-cli`)
+- `fix/<name>` — Bug fixes or boot/build repairs (e.g. `fix/fstab-mount`)
+- `chore/<name>` — Build scripts, `.gitignore`, or documentation
+
+## 2. Commit Message Format
+`<type>(<scope>): <imperative summary under 72 chars>`
+
+Allowed types:
+- `feat`  — New package installed to `rootfs` or new OS capability
+- `fix`   — Bug fix or boot/service repair
+- `boot`  — Kernel, `/init`, `systemd`, or Plymouth changes
+- `chore` — Build scripts (`run-qemu.sh`, `make-iso.sh`), `.gitignore`, docs
+
+Examples:
+- `feat(ncurses): install ncurses-6.6 and widec compatibility symlinks`
+- `feat(procps): install procps-ng for ps, top, and free`
+- `boot(plymouth): enable bbozos-bar splash under systemd`
+- `chore(qemu): bump initrd tmpfs limit to 5G`
+
+## 3. Merge (MR) Workflow
+1. Branch off `main` (`git checkout -b feature/<name>`).
+2. Commit one package or logical change at a time.
+3. Verify boot in QEMU (`./run-qemu.sh` -> `0 loaded units listed.`).
+4. Merge back to `main` using `git merge --no-ff <branch>` so MR history is preserved in `gitk`.
+5. Tag working milestones on `main` (`git tag -a v0.x-<name> -m "..."`).
+
+## 4. Direct Actions Allowed on `main`
+- Quick read-only audits (`rootfs` / `src` checks, `gitk` inspection).
+- Building and test-booting the ISO / initrd (`./run-qemu.sh`, `./make-iso.sh`).
+- Minor script/chore tweaks (`chore(qemu): ...`) that do not alter installed `rootfs` packages.
