@@ -1,0 +1,2 @@
+# file system  mount-point    type     options             dump  fsck
+/dev/root      /              auto     defaults            0     1
