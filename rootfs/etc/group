@@ -5,3 +5,17 @@ audio:x:29:
 video:x:44:
 input:x:104:
 nogroup:x:65534:
+kmem:x:9:
+dialout:x:10:
+cdrom:x:11:
+utmp:x:13:
+tape:x:14:
+kvm:x:61:
+render:x:105:
+systemd-journal:x:23:
+systemd-journal-remote:x:73:
+systemd-network:x:76:
+systemd-resolve:x:77:
+systemd-timesync:x:78:
+systemd-coredump:x:79:
+systemd-oom:x:81:
