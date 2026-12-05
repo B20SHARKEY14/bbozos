@@ -1,0 +1,19 @@
+pkgname="gnuhealth-his-server-5.0-bundle"
+pkgver="2025.1"
+pkgrel="1"
+pkgdesc="Package gnuhealth-his-server-5.0-bundle"
+arch="x86_64"
+last_updated="unknown"
+mirror="gnu"
+depends=""
+
+build() {
+  cd "$SRCDIR/"*
+  [ -x ./configure ] && ./configure --prefix=/usr CC="gcc --sysroot=$SYSROOT"
+  make -j"$(nproc)"
+}
+
+package() {
+  cd "$SRCDIR/"*
+  make DESTDIR="$PKGDIR" install
+}

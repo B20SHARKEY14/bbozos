@@ -1,0 +1,19 @@
+pkgname="elisp-manual-21"
+pkgver="2.8"
+pkgrel="1"
+pkgdesc="Package elisp-manual-21"
+arch="x86_64"
+last_updated="unknown"
+mirror="gnu"
+depends=""
+
+build() {
+  cd "$SRCDIR/"*
+  [ -x ./configure ] && ./configure --prefix=/usr CC="gcc --sysroot=$SYSROOT"
+  make -j"$(nproc)"
+}
+
+package() {
+  cd "$SRCDIR/"*
+  make DESTDIR="$PKGDIR" install
+}
