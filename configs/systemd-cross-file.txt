@@ -1,0 +1,23 @@
+[binaries]
+c = 'gcc'
+cpp = 'g++'
+ar = 'ar'
+strip = 'strip'
+pkg-config = 'pkg-config'
+gperf = '/home/brus/local-tools/bin/gperf'
+
+[built-in options]
+c_args = ['--sysroot=/home/brus/my-gnu-linux/rootfs']
+cpp_args = ['--sysroot=/home/brus/my-gnu-linux/rootfs']
+c_link_args = ['--sysroot=/home/brus/my-gnu-linux/rootfs', '-Wl,-rpath-link=/home/brus/my-gnu-linux/rootfs/usr/lib:/home/brus/my-gnu-linux/rootfs/usr/lib64:/home/brus/my-gnu-linux/rootfs/usr/lib/x86_64-linux-gnu']
+cpp_link_args = ['--sysroot=/home/brus/my-gnu-linux/rootfs', '-Wl,-rpath-link=/home/brus/my-gnu-linux/rootfs/usr/lib:/home/brus/my-gnu-linux/rootfs/usr/lib64:/home/brus/my-gnu-linux/rootfs/usr/lib/x86_64-linux-gnu']
+
+[properties]
+sys_root = '/home/brus/my-gnu-linux/rootfs'
+pkg_config_libdir = '/home/brus/my-gnu-linux/rootfs/usr/lib/pkgconfig:/home/brus/my-gnu-linux/rootfs/usr/lib64/pkgconfig:/home/brus/my-gnu-linux/rootfs/usr/lib/x86_64-linux-gnu/pkgconfig'
+
+[host_machine]
+system = 'linux'
+cpu_family = 'x86_64'
+cpu = 'x86_64'
+endian = 'little'

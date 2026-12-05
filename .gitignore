@@ -20,3 +20,11 @@ rootfs/usr/share/plymouth/*
 !rootfs/usr/share/plymouth/themes/
 rootfs/usr/share/plymouth/themes/*
 !rootfs/usr/share/plymouth/themes/bbozos-bar/
+src/
+*.tar.*
+rootfs/dev/
+rootfs/proc/
+rootfs/sys/
+rootfs/run/
+rootfs/tmp/
+.initrd-stage/
