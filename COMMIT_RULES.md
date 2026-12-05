@@ -4,7 +4,7 @@
 - **`nightly`**: Really experimental work, bleeding-edge features, and early prototypes.
 - **`beta`**: Feature-complete builds with slight uncertainties undergoing testing.
 - **`developer`**: Stable base OS **with developer tools** (`gcc`, `g++`, `make`, `bison`, build headers).
-- **`main` (`stable`)**: **Only** receives tested, verified stable releases—never push untested or in-progress changes directly to `main`.
+- **`main`**: **Only** receives tested, verified stable releases—never push untested or in-progress changes directly to `main`.
 
 ## 2. Commit Message Format
 - `<type>(<scope>): <summary>` or `fix(<scope>) [X.X.X.X]: <summary>`

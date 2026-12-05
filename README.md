@@ -3,7 +3,7 @@
 A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.7**, **GNU Coreutils & GCC 16.2 toolchain**, **systemd 263**, **Plymouth**, and **`bozopkg`**.
 
 ## Release Channels
-- **`main` (`stable`)** — Verified stable releases (`v0.4.0.0`)
+- **`main`** — Verified stable releases (`v0.4.0.0`)
 - **`developer`** — Stable base OS + full developer toolchain (`gcc`, `g++`, `make`, `bison`, headers)
 - **`beta`** — Testing builds with slight uncertainties
 - **`nightly`** — Experimental features and early prototypes
