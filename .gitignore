@@ -28,3 +28,14 @@ rootfs/sys/
 rootfs/run/
 rootfs/tmp/
 .initrd-stage/
+
+# bozopkg build & output artifacts
+*.bozo
+dist/
+pkg-build/
+
+# bozopkg archives & built outputs (BOZOBUILD recipes in bozopkg/pkg/*/ remain tracked)
+bozopkg/archives/
+bozopkg/repos/
+*.bozo
+pkg-build/
