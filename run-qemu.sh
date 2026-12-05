@@ -43,18 +43,18 @@ if [[ -w /dev/kvm ]]; then
     KVM_ARGS=(-enable-kvm -cpu host)
 fi
 
-APPEND="rdinit=/init rootflags=size=4G systemd.show_status=true loglevel=7 console=tty1"
+APPEND="rdinit=/init rootflags=size=5G systemd.show_status=true loglevel=7 console=tty1"
 DISPLAY_ARGS=(-vga std -display gtk)
 if [[ "${1:-}" == "--serial" ]]; then
-    APPEND="rdinit=/init rootflags=size=4G systemd.show_status=true loglevel=7 console=tty1 console=ttyS0"
+    APPEND="rdinit=/init rootflags=size=5G systemd.show_status=true loglevel=7 console=tty1 console=ttyS0"
     DISPLAY_ARGS=(-nographic)
 fi
 
-echo "[4/4] Launching QEMU with 6G RAM and rootflags=size=4G..."
+echo "[4/4] Launching QEMU with 6G RAM and rootflags=size=5G..."
 set -x
 exec qemu-system-x86_64 \
     "${KVM_ARGS[@]}" \
-    -m 6G \
+    -m 8G \
     -smp 2 \
     -kernel "$KERNEL" \
     -initrd "$INITRD_OUT" \
