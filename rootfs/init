@@ -1,0 +1,88 @@
+#!/bin/sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin
+export TERM=linux
+export HOME=/root
+
+# 1. Mount core virtual filesystems early
+mkdir -p /root /tmp /run /dev/pts /dev/shm
+mount -i -t proc none /proc
+mount -i -t sysfs none /sys
+mount -i -t devtmpfs none /dev
+mkdir -p /dev/pts /dev/shm
+mount -i -t devpts devpts /dev/pts
+mount -i -t tmpfs tmpfs /run
+
+[ -w /proc/sys/kernel/printk ] && echo "0 0 0 0" > /proc/sys/kernel/printk
+
+# 2. Switch output cleanly to /dev/tty1
+if [ -e /dev/tty1 ]; then
+    exec </dev/tty1 >/dev/tty1 2>&1
+fi
+
+# Detect exact console rows & columns (works on any fbcon resolution)
+SIZE=$(stty size 2>/dev/null)
+ROWS=$(echo "$SIZE" | cut -d' ' -f1)
+COLS=$(echo "$SIZE" | cut -d' ' -f2)
+[ -z "$ROWS" ] || [ "$ROWS" -eq 0 ] && ROWS=$(tput lines 2>/dev/null || echo 25)
+[ -z "$COLS" ] || [ "$COLS" -eq 0 ] && COLS=$(tput cols 2>/dev/null || echo 80)
+
+# Reserve space for: " bbozos [" (9 chars) + "] 100% " (7 chars) = 16 chars
+BAR_WIDTH=$((COLS - 16))
+[ "$BAR_WIDTH" -lt 10 ] && BAR_WIDTH=10
+
+# Clear screen and hide cursor
+printf "\033[2J\033[H\033[?25l"
+
+TOTAL_STEPS=4
+CURRENT_STEP=0
+
+draw_bottom_bar() {
+    pct="$1"
+    label="$2"
+    filled=$((pct * BAR_WIDTH / 100))
+
+    bar=""
+    i=0
+    while [ "$i" -lt "$filled" ]; do
+        bar="${bar}#"
+        i=$((i + 1))
+    done
+    while [ "$i" -lt "$BAR_WIDTH" ]; do
+        bar="${bar}."
+        i=$((i + 1))
+    done
+
+    # Status label right above the bottom bar (row ROWS - 1)
+    printf "\033[%d;1H\033[2K \033[0;37m%s\033[0m" "$((ROWS - 1))" "$label"
+    # Full-width [####....] bar pinned to the very bottom row (row ROWS)
+    printf "\033[%d;1H\033[2K \033[1;36mbbozos\033[0m [\033[1;32m%s\033[0m] %3d%%" "$ROWS" "$bar" "$pct"
+}
+
+step() {
+    msg="$1"
+    shift
+    CURRENT_STEP=$((CURRENT_STEP + 1))
+    pct=$((CURRENT_STEP * 100 / TOTAL_STEPS))
+    draw_bottom_bar "$pct" "$msg"
+    "$@" >/dev/null 2>&1
+    sleep 1
+}
+
+draw_bottom_bar 0 "Booting bbozos..."
+
+# 3. Boot steps advancing the full-width bottom bar
+step "Setting hostname (bbozos)..."      sh -c "echo bbozos > /proc/sys/kernel/hostname"
+step "Starting loopback interface..."    ip link set lo up
+step "Updating shared library cache..."  /sbin/ldconfig
+step "System ready."                     chmod 1777 /tmp
+
+# 4. Restore cursor, clear screen, and launch interactive login shell
+printf "\033[?25h\033[2J\033[H"
+printf "\n  \033[1;32mSystem ready.\033[0m Welcome to \033[1;37mbbozos\033[0m!\n\n"
+cd /root
+
+if [ -e /dev/tty1 ]; then
+    exec setsid /bin/bash --login
+else
+    exec /bin/bash --login
+fi

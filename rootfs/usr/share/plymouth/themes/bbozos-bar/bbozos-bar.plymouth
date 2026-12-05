@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=bbozos Progress Bar
+Description=Bracketed progress bar splash for bbozos
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/bbozos-bar
+ScriptFile=/usr/share/plymouth/themes/bbozos-bar/bbozos-bar.script

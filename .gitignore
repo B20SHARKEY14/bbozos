@@ -1,0 +1,22 @@
+# Exclude large compiled artifacts & backups
+bzImage
+initrd.img
+*.iso
+src/
+iso/
+demo/
+
+# Track /init, /etc, and custom themes inside rootfs
+rootfs/*
+!rootfs/init
+!rootfs/etc/
+rootfs/etc/ld.so.cache
+!rootfs/usr/
+rootfs/usr/*
+!rootfs/usr/share/
+rootfs/usr/share/*
+!rootfs/usr/share/plymouth/
+rootfs/usr/share/plymouth/*
+!rootfs/usr/share/plymouth/themes/
+rootfs/usr/share/plymouth/themes/*
+!rootfs/usr/share/plymouth/themes/bbozos-bar/

@@ -1,0 +1,47 @@
+Window.SetBackgroundTopColor(0.06, 0.07, 0.09);
+Window.SetBackgroundBottomColor(0.06, 0.07, 0.09);
+
+title_img = Image.Text("bbozos GNU/Linux", 0.35, 0.85, 0.95, 1.0, "DejaVu Sans Bold 16");
+title_spr = Sprite(title_img);
+title_spr.SetX(Window.GetWidth() / 2 - title_img.GetWidth() / 2);
+title_spr.SetY(Window.GetHeight() / 2 - 55);
+
+bar_spr = Sprite();
+msg_spr = Sprite();
+
+total_chars = 36;
+current_progress = 0.0;
+
+fun draw_bar(p) {
+    if (p < 0.0) p = 0.0;
+    if (p > 1.0) p = 1.0;
+    filled = Math.Int(p * total_chars);
+    bar_str = "[";
+    for (i = 0; i < total_chars; i++) {
+        if (i < filled)
+            bar_str += "#";
+        else
+            bar_str += ".";
+    }
+    bar_str += "]";
+    img = Image.Text(bar_str, 0.92, 0.94, 0.96, 1.0, "DejaVu Sans Mono 14");
+    bar_spr.SetImage(img);
+    bar_spr.SetX(Window.GetWidth() / 2 - img.GetWidth() / 2);
+    bar_spr.SetY(Window.GetHeight() / 2 - img.GetHeight() / 2);
+}
+
+draw_bar(0.05);
+
+fun progress_callback(duration, progress) {
+    current_progress = progress;
+    draw_bar(progress);
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+fun message_callback(text) {
+    m_img = Image.Text(text, 0.65, 0.70, 0.75, 1.0, "DejaVu Sans 11");
+    msg_spr.SetImage(m_img);
+    msg_spr.SetX(Window.GetWidth() / 2 - m_img.GetWidth() / 2);
+    msg_spr.SetY(Window.GetHeight() / 2 + 35);
+}
+Plymouth.SetMessageFunction(message_callback);
