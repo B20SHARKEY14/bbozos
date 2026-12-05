@@ -1,2 +1,1 @@
-# file system  mount-point    type     options             dump  fsck
-/dev/root      /              auto     defaults            0     1
+# Live initramfs rootfs - virtual filesystems handled by systemd
