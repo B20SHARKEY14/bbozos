@@ -16,3 +16,9 @@ Custom-built **x86_64 GNU/Linux** distribution built from source with **Linux**,
 - `bozopkg fix <pkg>` — Remove broken install & `.bozo`, rebuild cleanly from `bozopkg/archives/`
 - `bozopkg update <pkg>` — Purge old archive & `.bozo`, fetch new version, rebuild & install
 - `bozopkg list` / `bozopkg verify [pkg]` / `bozopkg remove <pkg>`
+
+## External Assets (Excluded from Git)
+To keep the repository lightweight, compiled binaries, source tarballs, and large font archives are excluded via `.gitignore`:
+1. **Packages & Archives (`bozopkg/archives/`):** Run `bozopkg add <mirror-url>` and `bozopkg sync`, then `bozopkg install <pkg>` to download and build from source.
+2. **Kernel & Initrd (`bzImage`, `initrd.img`):** Built from `configs/kernel.config` and `rootfs/` via `make iso` or `make qemu`.
+3. **Optional Console/UI Fonts (`rootfs/usr/share/fonts/local/`):** Drop `IosevkaTerm` `.ttf` fonts into `rootfs/usr/share/fonts/local/` before packing `initrd.img`.
