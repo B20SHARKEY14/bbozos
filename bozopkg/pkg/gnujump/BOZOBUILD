@@ -1,0 +1,19 @@
+pkgname="gnujump"
+pkgver="1.0.8"
+pkgrel="1"
+pkgdesc="Package gnujump"
+arch="x86_64"
+last_updated="unknown"
+mirror="gnu"
+depends=""
+
+build() {
+  cd "$SRCDIR/"*
+  [ -x ./configure ] && ./configure --prefix=/usr CC="gcc --sysroot=$SYSROOT"
+  make -j"$(nproc)"
+}
+
+package() {
+  cd "$SRCDIR/"*
+  make DESTDIR="$PKGDIR" install
+}
