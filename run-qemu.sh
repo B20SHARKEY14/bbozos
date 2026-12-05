@@ -12,10 +12,14 @@ mkdir -p "$ROOTFS_DIR/sbin"
 ln -sf /usr/lib/systemd/systemd "$ROOTFS_DIR/sbin/init"
 chmod +x "$ROOTFS_DIR/init"
 
-echo "[2/3] Packing rootfs into initrd.img..."
+echo "[2/3] Packing rootfs into initrd.img (keeping GCC + systemd)..."
 (
     cd "$ROOTFS_DIR"
-    find . -print0 | cpio --null -ov --format=newc 2>/dev/null | gzip -1 > "$INITRD_OUT"
+    find . \
+        -not -path './usr/share/man*' \
+        -not -path './usr/share/doc*' \
+        -not -path './usr/share/info*' \
+        -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -1 > "$INITRD_OUT"
 )
 ls -lh "$INITRD_OUT"
 
@@ -31,7 +35,7 @@ if [[ "${1:-}" == "--iso" ]]; then
     exec qemu-system-x86_64 \
         "${KVM_ARGS[@]}" \
         -bios "$OVMF_BIN" \
-        -m 2G -smp 2 \
+        -m 4G -smp 2 \
         -cdrom "$ISO_OUT" -boot d \
         -netdev user,id=net0 -device e1000,netdev=net0 \
         -vga std -display gtk
@@ -47,7 +51,7 @@ fi
 echo "[3/3] Booting bzImage + initrd.img directly in QEMU..."
 exec qemu-system-x86_64 \
     "${KVM_ARGS[@]}" \
-    -m 2G \
+    -m 4G \
     -smp 2 \
     -kernel "$KERNEL" \
     -initrd "$INITRD_OUT" \
