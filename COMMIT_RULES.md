@@ -37,3 +37,8 @@ Examples:
 - `developer` — Integration hub where `feature/*` and `fix/*` MRs land first.
 - `beta`      — Release candidates promoted from `developer` after passing `./audit-rootfs.sh` and QEMU boot (`0 failed units`).
 - `main`      — **Stable** channel; only receives tested `--no-ff` merges from `beta` with version tags (`v0.x-stable`).
+
+## 6. Build & Fix Version Numbers (`X.X.X.X`)
+- Format: `MAJOR.MINOR.BUILD.FIX` (e.g., `0.3.0.0` -> `0.3.0.1` -> `0.3.0.2`).
+- The **4th digit (`.FIX`)** increments on every `fix(...)` commit/tag following the latest build version (`v0.3.0.1`, `v0.3.0.2`, etc.).
+- Fix commit format: `fix(<scope>) [X.X.X.X]: <summary>` or `fix(<scope>): <summary> (X.X.X.X)`.
