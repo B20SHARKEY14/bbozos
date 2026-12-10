@@ -39,3 +39,4 @@ bozopkg/archives/
 bozopkg/repos/
 *.bozo
 pkg-build/
+build/
