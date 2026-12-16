@@ -1,5 +1,5 @@
 pkgname=bbozos-base
-pkgver=0.4.0.0
+pkgver=0.4.1.0
 pkgrel=1
 pkgdesc="Base system meta-package and dependency provider for bbozos GNU/Linux"
 arch=('x86_64')
@@ -50,8 +50,8 @@ depends=(
 package() {
   install -Dm644 /dev/stdin "$pkgdir/etc/bbozos-release" << 'REL'
 NAME="bbozos GNU/Linux"
-VERSION="0.4.0.0"
+VERSION="0.4.1.0"
 ID=bbozos
-PRETTY_NAME="bbozos GNU/Linux 0.4.0.0"
+PRETTY_NAME="bbozos GNU/Linux 0.4.1.0"
 REL
 }
