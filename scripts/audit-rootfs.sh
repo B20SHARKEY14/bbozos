@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK_DIR="${MESON_SOURCE_ROOT:-$(cd "$(dirname -- "$0")/.." WORK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}"/..)" && pwd)"WORK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}"/..)" && pwd)" pwd)}"
 SYSROOT="$WORK_DIR/rootfs"
 LIB_PATHS="$SYSROOT/lib:$SYSROOT/lib64:$SYSROOT/usr/lib:$SYSROOT/usr/lib64:$SYSROOT/usr/lib/x86_64-linux-gnu:$SYSROOT/usr/lib/systemd"
 
@@ -68,3 +68,17 @@ echo ""
 echo "=== [4/4] Summary ==="
 echo "  Missing CLI binaries : $MISSING"
 echo "  Broken .so links     : $BROKEN_LIBS"
+
+echo "=== [TLS] OpenSSL, cURL & CA Bundle ==="
+for bin in /usr/bin/openssl /usr/bin/curl; do
+  if [ -x "$WORK_DIR/rootfs$bin" ]; then
+    echo "  [OK]      $bin"
+  else
+    echo "  [MISSING] $bin"
+  fi
+done
+if [ -s "$WORK_DIR/rootfs/etc/ssl/certs/ca-certificates.crt" ]; then
+  echo "  [OK]      /etc/ssl/certs/ca-certificates.crt"
+else
+  echo "  [MISSING] /etc/ssl/certs/ca-certificates.crt"
+fi
