@@ -40,3 +40,5 @@ bozopkg/repos/
 *.bozo
 pkg-build/
 build/
+build-*/
+*.img
