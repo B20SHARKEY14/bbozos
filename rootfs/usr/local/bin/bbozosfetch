@@ -2,7 +2,6 @@
 . /etc/os-release 2>/dev/null || true
 
 KERNEL="$(uname -r)"
-UPTIME="$(uptime -p 2>/dev/null | sed 's/^up //' || echo 'just booted')"
 MEM_USED="$(awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf "%.0f MiB / %.0f MiB", (t-a)/1024, t/1024}' /proc/meminfo 2>/dev/null)"
 PKGS="$(pacman -Qq 2>/dev/null | wc -l | tr -d ' ')"
 IP_ADDR="$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | head -n 1)"
@@ -24,5 +23,6 @@ printf "  ${C1}|_.__/|_.__/ \\___/___\\___/|___/ ${RST}  ${C3}Init:${RST}     sy
 printf "                                    ${C3}Packages:${RST} %s (pacman)\n" "$PKGS"
 printf "                                    ${C3}Memory:${RST}   %s\n" "$MEM_USED"
 printf "                                    ${C3}Network:${RST}  %s\n" "$IP_ADDR"
-printf "                                    ${C3}Timezone:${RST} %s (%s)\n" "$TZ_CUR" "$(date '+%H:%M:%S %Z')"
+printf "                                    ${C3}Timezone:${RST} %s\n" "$TZ_CUR"
+printf "                                    ${C3}Time:${RST}     %s\n" "$(date '+%H:%M:%S %Z (%a %b %d)')"
 printf "\n"
