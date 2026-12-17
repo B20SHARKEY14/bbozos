@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK_DIR="${MESON_SOURCE_ROOT:-$(cd "$(dirname -- "$0")/.." && pwd)}"
 ROOTFS_DIR="$WORK_DIR/rootfs"
 STAGE_DIR="$WORK_DIR/.initrd-stage"
 KERNEL="$WORK_DIR/bzImage"
