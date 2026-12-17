@@ -1,0 +1,2 @@
+option('sysroot', type: 'string', value: '', description: 'Target rootfs path (defaults to <source_root>/rootfs)')
+option('kernel_ver', type: 'string', value: '7.3.7', description: 'Linux kernel version')
