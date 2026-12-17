@@ -2,8 +2,8 @@
 
 A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.7**, **glibc 2.44 & GCC 16.2.0**, **systemd 263-rc2**, **`pacman 7.1.0`**, **OpenSSL 4.1.1 + cURL 8.24.0**, and a **`systemd`-synced full-width `fbcon` boot progress bar**.
 
-- **Active Branch:** `nightly` | **Current Version:** `4.2.7-nightly` | **Auto-Updated:** `2026-12-17`
-- **Recent Tags:** `v4.2.6-nightly`, `v4.2.4-nightly`, `v4.2.3-nightly`, `v0.4.1.0-nightly.20261216`, `v0.4.0.0`, `v0.3.0.1`
+- **Active Branch:** `nightly` | **Current Version:** `4.2.8-nightly` | **Auto-Updated:** `2026-12-17`
+- **Recent Tags:** `v4.2.7-nightly`, `v4.2.6-nightly`, `v4.2.4-nightly`, `v4.2.3-nightly`, `v0.4.1.0-nightly.20261216`, `v0.4.0.0`
 
 ---
 

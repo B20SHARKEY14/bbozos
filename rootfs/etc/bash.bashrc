@@ -28,31 +28,22 @@ __bbozos_stop_clock() {
     fi
 }
 
-__bbozos_show_fetch() {
-    command -v bbozosfetch >/dev/null 2>&1 || return
-    bbozosfetch
-    # Query exact terminal cursor row via ANSI DSR so ncurses tput cup hits Time/Date: accurately
-    local pos="" row=0
-    IFS=';' read -rs -d R -t 0.2 -p $'\e[6n' pos </dev/tty 2>/dev/null || true
-    row="${pos#*[}"
-    row="${row%%;*}"
-    if [[ "$row" =~ ^[0-9]+$ ]] && [[ "$row" -gt 2 ]]; then
-        # bbozosfetch prints 1 blank line after Time/Date:, so Time/Date: is 2 rows above cursor
-        __BBOZOS_FETCH_TIME_ROW=$((row - 2))
-    else
+clear() {
+    __bbozos_stop_clock
+    tput clear 2>/dev/null || printf '\033[H\033[2J'
+    if command -v bbozosfetch >/dev/null 2>&1; then
+        bbozosfetch
         __BBOZOS_FETCH_TIME_ROW=11
     fi
 }
 
-clear() {
-    __bbozos_stop_clock
-    tput clear 2>/dev/null || command clear
-    __bbozos_show_fetch
-}
-
 if [[ -z "${__BBOZOS_BANNER_SHOWN:-}" ]]; then
     export __BBOZOS_BANNER_SHOWN=1
-    __bbozos_show_fetch
+    if command -v bbozosfetch >/dev/null 2>&1; then
+        bbozosfetch
+        # On tty1 login, agetty prints 3 header lines (rows 1..3), placing Time/Date: on row 14
+        __BBOZOS_FETCH_TIME_ROW=14
+    fi
 fi
 
 __bbozos_start_clock() {
@@ -60,14 +51,12 @@ __bbozos_start_clock() {
     local time_row="$__BBOZOS_FETCH_TIME_ROW"
     (
         trap 'exit 0' TERM INT HUP
-        # Pre-cache ncurses tput escape sequences once for flicker-free 1Hz updates
         SC="$(tput sc 2>/dev/null || printf '\033[s')"
         RC="$(tput rc 2>/dev/null || printf '\033[u')"
         UP1="$(tput cuu1 2>/dev/null || printf '\033[1A')"
         EL="$(tput el 2>/dev/null || printf '\033[K')"
         CUP_FETCH=""
         if [[ "$time_row" -gt 0 ]]; then
-            # 0-indexed row = time_row - 1, 0-indexed col = 47 (right after "Time/Date: ")
             CUP_FETCH="$(tput cup $((time_row - 1)) 47 2>/dev/null || printf '\033[%d;48H' "$time_row")"
         fi
 
@@ -99,9 +88,8 @@ __bbozos_start_clock() {
 __bbozos_on_debug() {
     [[ "$__BBOZOS_IN_PROMPT" -eq 1 ]] && return
     __bbozos_stop_clock
-    # Only clear the fetch row coordinate if a command other than clear/bbozosfetch/fetch runs
     case "$BASH_COMMAND" in
-        clear|bbozosfetch|fetch|__bbozos_*) ;;
+        clear|bbozosfetch|fetch|__bbozos_*|PROMPT_COMMAND*) ;;
         *) __BBOZOS_FETCH_TIME_ROW=0 ;;
     esac
 }
