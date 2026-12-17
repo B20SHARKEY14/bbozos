@@ -30,9 +30,6 @@ BAR_WIDTH=$((COLS - 16))
 
 printf "\033[2J\033[H\033[?25l"
 
-TOTAL_STEPS=4
-CURRENT_STEP=0
-
 draw_bottom_bar() {
     pct="$1"
     label="$2"
@@ -53,26 +50,15 @@ draw_bottom_bar() {
     printf "\033[%d;1H\033[2K \033[1;36mbbozos\033[0m [\033[1;32m%s\033[0m] %3d%%" "$ROWS" "$bar" "$pct"
 }
 
-step() {
-    msg="$1"
-    shift
-    CURRENT_STEP=$((CURRENT_STEP + 1))
-    pct=$((CURRENT_STEP * 100 / TOTAL_STEPS))
-    draw_bottom_bar "$pct" "$msg"
-    "$@" >/dev/null 2>&1
-    sleep 1
-}
-
 draw_bottom_bar 0 "Booting bbozos..."
+echo bbozos > /proc/sys/kernel/hostname 2>/dev/null || true
+draw_bottom_bar 5 "Setting hostname (bbozos)..."
+ip link set lo up >/dev/null 2>&1 || true
+draw_bottom_bar 10 "Starting loopback interface..."
+chmod 1777 /tmp >/dev/null 2>&1 || true
+draw_bottom_bar 15 "Preparing temporary storage..."
+draw_bottom_bar 20 "Handing off PID 1 to systemd..."
 
-# 3. Boot steps advancing the full-width bottom bar
-step "Setting hostname (bbozos)..."      sh -c "echo bbozos > /proc/sys/kernel/hostname"
-step "Starting loopback interface..."    ip link set lo up
-step "Preparing temporary storage..."    chmod 1777 /tmp
-step "Handing off PID 1 to systemd..."   true
-
-# 4. Restore cursor, clear screen, return FDs to /dev/console, and exec systemd
-printf "\033[?25h\033[2J\033[H"
 if [ -e /dev/console ]; then
     exec </dev/console >/dev/console 2>&1
 fi

@@ -1,5 +1,5 @@
 pkgname=bbozos-base
-pkgver=0.4.1.0
+pkgver=4.2.0
 pkgrel=1
 pkgdesc="Base system meta-package and dependency provider for bbozos GNU/Linux"
 arch=('x86_64')
