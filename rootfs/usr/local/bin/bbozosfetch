@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 . /etc/os-release 2>/dev/null || true
 
+CLOCK_FORMAT="12h"
+SHOW_SECONDS="true"
+DATE_FORMAT="%a %b %d, %Y"
+[ -r /etc/bbozos/clock.conf ] && . /etc/bbozos/clock.conf
+
+if [[ "$CLOCK_FORMAT" == "24h" ]]; then
+    TIME_FMT=$([[ "$SHOW_SECONDS" == "true" ]] && echo '%H:%M:%S %Z' || echo '%H:%M %Z')
+else
+    TIME_FMT=$([[ "$SHOW_SECONDS" == "true" ]] && echo '%I:%M:%S %p %Z' || echo '%I:%M %p %Z')
+fi
+
 KERNEL="$(uname -r)"
 MEM_USED="$(awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf "%.0f MiB / %.0f MiB", (t-a)/1024, t/1024}' /proc/meminfo 2>/dev/null)"
 PKGS="$(pacman -Qq 2>/dev/null | wc -l | tr -d ' ')"
@@ -16,13 +27,13 @@ RST='\e[0m'
 
 printf "\n"
 printf "  ${C1} _     _                        ${RST}  ${C2}%s@%s${RST}\n" "${USER:-root}" "$(uname -n)"
-printf "  ${C1}| |__ | |__   ___ _______  ___  ${RST}  ${DIM}──────────────────────────────${RST}\n"
-printf "  ${C1}| '_ \\| '_ \\ / _ \\_  / _ \\/ __| ${RST}  ${C3}OS:${RST}       %s\n" "${PRETTY_NAME:-bbozos GNU/Linux}"
-printf "  ${C1}| |_) | |_) | (_) / / (_) \\__ \\ ${RST}  ${C3}Kernel:${RST}   %s (%s)\n" "$KERNEL" "$(uname -m)"
-printf "  ${C1}|_.__/|_.__/ \\___/___\\___/|___/ ${RST}  ${C3}Init:${RST}     systemd %s\n" "$(systemctl --version 2>/dev/null | awk 'NR==1{print $2}')"
-printf "                                    ${C3}Packages:${RST} %s (pacman)\n" "$PKGS"
-printf "                                    ${C3}Memory:${RST}   %s\n" "$MEM_USED"
-printf "                                    ${C3}Network:${RST}  %s\n" "$IP_ADDR"
-printf "                                    ${C3}Timezone:${RST} %s\n" "$TZ_CUR"
-printf "                                    ${C3}Time:${RST}     %s\n" "$(date '+%H:%M:%S %Z (%a %b %d)')"
+printf "  ${C1}| |__ | |__   ___ _______  ___  ${RST}  ${DIM}────────────────────────────────${RST}\n"
+printf "  ${C1}| '_ \\| '_ \\ / _ \\_  / _ \\/ __| ${RST}  ${C3}OS:${RST}        %s\n" "${PRETTY_NAME:-bbozos GNU/Linux}"
+printf "  ${C1}| |_) | |_) | (_) / / (_) \\__ \\ ${RST}  ${C3}Kernel:${RST}    %s (%s)\n" "$KERNEL" "$(uname -m)"
+printf "  ${C1}|_.__/|_.__/ \\___/___\\___/|___/ ${RST}  ${C3}Init:${RST}      systemd %s\n" "$(systemctl --version 2>/dev/null | awk 'NR==1{print $2}')"
+printf "                                    ${C3}Packages:${RST}  %s (pacman)\n" "$PKGS"
+printf "                                    ${C3}Memory:${RST}    %s\n" "$MEM_USED"
+printf "                                    ${C3}Network:${RST}   %s\n" "$IP_ADDR"
+printf "                                    ${C3}Timezone:${RST}  %s\n" "$TZ_CUR"
+printf "                                    ${C3}Time/Date:${RST} %s\n" "$(date "+${TIME_FMT} (${DATE_FORMAT})")"
 printf "\n"
