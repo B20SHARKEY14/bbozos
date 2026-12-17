@@ -1,0 +1,80 @@
+#!/bin/sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin
+export TERM=linux
+
+TTY="/dev/tty1"
+[ -e "$TTY" ] || exit 0
+
+exec <"$TTY" >"$TTY" 2>&1
+
+SIZE=$(stty size 2>/dev/null)
+ROWS=$(echo "$SIZE" | cut -d' ' -f1)
+COLS=$(echo "$SIZE" | cut -d' ' -f2)
+[ -z "$ROWS" ] || [ "$ROWS" -eq 0 ] && ROWS=$(tput lines 2>/dev/null || echo 25)
+[ -z "$COLS" ] || [ "$COLS" -eq 0 ] && COLS=$(tput cols 2>/dev/null || echo 80)
+
+BAR_WIDTH=$((COLS - 16))
+[ "$BAR_WIDTH" -lt 10 ] && BAR_WIDTH=10
+
+draw_bottom_bar() {
+    pct="$1"
+    label="$2"
+    [ "$pct" -lt 0 ] && pct=0
+    [ "$pct" -gt 100 ] && pct=100
+    filled=$((pct * BAR_WIDTH / 100))
+
+    bar=""
+    i=0
+    while [ "$i" -lt "$filled" ]; do
+        bar="${bar}#"
+        i=$((i + 1))
+    done
+    while [ "$i" -lt "$BAR_WIDTH" ]; do
+        bar="${bar}."
+        i=$((i + 1))
+    done
+
+    printf "\033[%d;1H\033[2K \033[0;37m%s\033[0m" "$((ROWS - 1))" "$label"
+    printf "\033[%d;1H\033[2K \033[1;36mbbozos\033[0m [\033[1;32m%s\033[0m] %3d%%" "$ROWS" "$bar" "$pct"
+}
+
+printf "\033[?25l"
+
+CUR_PCT=20
+
+# Smoothly animate CUR_PCT up to target_pct while verifying the real systemd unit is active
+sync_stage() {
+    unit="$1"
+    target_pct="$2"
+    desc="$3"
+
+    # Wait up to 3s if the real systemd unit is still starting
+    tries=0
+    while ! systemctl is-active --quiet "$unit" 2>/dev/null && [ "$tries" -lt 30 ]; do
+        draw_bottom_bar "$CUR_PCT" "Starting $desc ($unit)..."
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+
+    while [ "$CUR_PCT" -lt "$target_pct" ]; do
+        CUR_PCT=$((CUR_PCT + 2))
+        [ "$CUR_PCT" -gt "$target_pct" ] && CUR_PCT="$target_pct"
+        draw_bottom_bar "$CUR_PCT" "Reached $desc ($unit)"
+        sleep 0.03
+    done
+}
+
+sync_stage "systemd-journald.service"  32 "Journal Logging Service"
+sync_stage "local-fs.target"           45 "Local File Systems"
+sync_stage "systemd-udevd.service"     58 "Rule-based Device Manager"
+sync_stage "sysinit.target"            72 "System Initialization"
+sync_stage "systemd-networkd.service"  84 "Network Configuration"
+sync_stage "systemd-resolved.service"  92 "Network Name Resolution"
+sync_stage "multi-user.target"        100 "Multi-User System"
+
+draw_bottom_bar 100 "System ready. Reached target Multi-User System."
+sleep 0.6
+
+# Restore cursor, clear screen, and hand off tty1 cleanly to getty@tty1.service
+printf "\033[?25h\033[2J\033[H"
+systemctl start --no-block getty@tty1.service 2>/dev/null || true

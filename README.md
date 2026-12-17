@@ -1,62 +1,94 @@
 # bbozos GNU/Linux
 
-A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.7**, **GNU Coreutils & GCC 16.2 toolchain**, **systemd 263**, **Plymouth**, and **`bozopkg`**.
+A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.7**, **glibc 2.44 & GCC 16.2.0**, **systemd 263-rc2**, **`pacman 7.1.0`**, **OpenSSL 4.1.1 + cURL 8.24.0**, and a **`systemd`-synced full-width `fbcon` boot progress bar**.
 
-## Release Channels
-- **`main`** — Verified stable releases (`v0.4.0.0`)
-- **`developer`** — Stable base OS + full developer toolchain (`gcc`, `g++`, `make`, `bison`, headers)
-- **`beta`** — Testing builds with slight uncertainties
-- **`nightly`** — Experimental features and early prototypes
+- **Active Branch:** `nightly` | **Current Version:** `4.2.8-nightly` | **Auto-Updated:** `2026-12-17`
+- **Recent Tags:** `v4.2.7-nightly`, `v4.2.6-nightly`, `v4.2.4-nightly`, `v4.2.3-nightly`, `v0.4.1.0-nightly.20261216`, `v0.4.0.0`
 
 ---
 
-## Quick Start (After Cloning)
+## Release Channels & Versioning (`v4.2.X[-rcN]-<channel>`)
 
-### 1. Build `bozopkg` & Sync GNU Packages
-```bash
-make bozopkg
-./bozopkg/bozopkg add https://gnu.org gnu
-./bozopkg/bozopkg sync
-```
-All GNU packages (`bash-5.3`, `binutils-2.47`, `bison-3.8`, `coreutils-9.12`, `findutils-4.11.0`, `gawk-5.4.2`, `gcc-16.2.0`, `gettext-1.0`, `glibc-2.44`, `gmp-6.3.0`, `gperf-3.3`, `grep-3.12`, `gzip-1.15`, `make-4.4`, `mpc-1.4.1`, `mpfr-4.2.2`, `mtools-4.0.50`, `nano-9.3`, `ncurses-6.6`, `sed-4.10`, `tar-1.35`, `xorriso-1.5.8`) are indexed automatically from `https://gnu.org` and cached into `bozopkg/archives/` on `bozopkg install <pkg>`.
+Promotion pipeline: **`nightly` → `beta` → `stable`**, with **`developer`** maintained in parallel for SDK/debug-exclusive tooling.
 
-### 2. Download Non-GNU Upstream Sources into `bozopkg/archives/`
-Because non-GNU components live on separate upstream mirrors (and large source tarballs are excluded from Git), place these archives into `bozopkg/archives/` before building from scratch:
-
-| Package | Version | Upstream Source / Mirror |
+| Channel | Tag / Version Format | Role & Promotion Criteria |
 | :--- | :--- | :--- |
-| **Linux Kernel** | `7.3.7` | `https://kernel.org` |
-| **systemd** | `263-rc2` | `https://github.com` |
-| **util-linux** | `2.42.4` | `https://kernel.org` |
-| **procps-ng** | `4.0.7` | `https://gitlab.com` |
-| **iproute2** | `7.3.0` | `https://kernel.org` |
-| **iputils** | `20250605` | `https://github.com` |
-| **dhcpcd** | `10.5.3` | `https://github.com` |
-| **Plymouth** | `26.134.222` | `https://freedesktop.org` |
-| **libevdev** | `1.14.0` | `https://freedesktop.org` |
-| **libcap** | `2.78` | `https://kernel.org` |
-| **libxcrypt** | `4.5.2` | `https://github.com` |
-| **elfutils** | `0.197` | `https://sourceware.org` |
-| **file** | `5.48` | `https://github.com` |
-| **zlib** | `1.4` | `https://zlib.net` |
-| **xz** | `5.8.5` | `https://github.com` |
-| **zstd** | `1.6.0` | `https://github.com` |
+| **`nightly`** | `v4.2.0-nightly`, `v4.2.0-rc1-nightly` | Primary integration branch for completed `feat/*`, `fix/*`, and `chore/*` work that compiles cleanly and passes `ninja -C build audit`. |
+| **`beta`** | `v4.2.0-beta`, `v4.2.0-rc1-beta` | Feature-frozen release candidates promoted from `nightly` once QEMU boot, `pacman -Sy`, `makepkg`, and ISO builds pass end-to-end. Bugfixes only (`v4.2.XX`). |
+| **`stable`** | `v4.2.0-stable` | Production milestone releases promoted from a verified `beta` candidate (never carries `-rc` tags). |
+| **`developer`** | `v4.2.0-dev`, `v4.2.0-rc1-dev` | Syncs the base release plus exclusive developer/debugging tools, headers, and `PKGBUILD` templates not shipped in `beta` or `stable`. |
 
-### 3. Build, Audit, Boot & Package (`Makefile` Targets)
-- **`make bozopkg`** — Compiles `bozopkg` for both host and `rootfs/usr/bin/bozopkg`.
-- **`make kernel`** — Compiles `bzImage` (`Linux 7.3.7`) using `configs/kernel.config`.
-- **`make audit`** — Runs `scripts/audit-rootfs.sh` to verify all core binaries and ELF `.so` dependencies.
-- **`make qemu`** — Packs `initrd.img` from `rootfs/` and boots `bbozos GNU/Linux` in QEMU with KVM.
-- **`make iso`** — Builds the bootable hybrid BIOS + UEFI ISO image (`bbozos-x86_64.iso`).
+- Patch releases and quick fixes bump the third segment (`v4.2.1`, `v4.2.2`, …, `v4.2.XX`) across `<version>[-rcN]-<channel>`.
+- Pushing any `v*` tag automatically publishes a GitHub Release via `.github/workflows/release.yml`.
 
-### 4. `bozopkg` CLI Reference
-- `bozopkg add <url> [name]` — Add a mirror URL to `bozopkg/sources.list`
-- `bozopkg sync` — Wipe old index and crawl configured mirrors for newest releases
-- `bozopkg avail [query]` — List available packages with version, updated date, and mirror
-- `bozopkg install <pkg>` — Build from `bozopkg/archives/`, install into `rootfs/`, and run ELF `.so` audit
-- `bozopkg fix <pkg>` — Wipe broken install & `.bozo`, rebuild cleanly from `bozopkg/archives/`
-- `bozopkg update <pkg>` — Purge old archive & `.bozo`, fetch new version, rebuild & install
-- `bozopkg list` / `bozopkg info <pkg>` / `bozopkg verify [pkg]` / `bozopkg remove <pkg>`
+---
 
-### 5. Optional Console/UI Fonts (Excluded from Git)
-- Drop `IosevkaTerm` `.ttf` fonts into `rootfs/usr/share/fonts/local/` before packing `initrd.img` via `make qemu` or `make iso`.
+## Quick Start & Ninja Targets
+
+Because large upstream archives (`src/`) and compiled rootfs binaries (`rootfs/usr/bin`, `rootfs/usr/lib`, `bzImage`, `initrd.img`) are excluded from Git, configure Meson once and run the workflow targets:
+
+```bash
+meson setup build
+ninja -C build fetch
+ninja -C build bootstrap
+ninja -C build audit
+```
+
+- **`ninja -C build fetch`** — Downloads & extracts all upstream tarballs listed in `configs/sources.conf` into `src/`
+- **`ninja -C build bootstrap`** — Builds kernel headers, `bzImage`, TLS stack, and `pacman` into `rootfs/`
+- **`ninja -C build kernel`** — Compiles `bzImage` (`Linux 7.3.7`) using `configs/kernel.config`
+- **`ninja -C build audit`** — Validates all 56 rules in `configs/audit-deps.conf` and recursively audits every ELF `.so` in `rootfs/`
+- **`ninja -C build qemu`** — Packs `initrd.img` from `rootfs/` and boots `bbozos GNU/Linux` in QEMU with KVM (`--serial` supported)
+- **`ninja -C build iso`** — Builds the bootable hybrid BIOS + UEFI ISO image (`bbozos-x86_64.iso`)
+- **`ninja -C build readme`** — Regenerates `README.md` from `meson.build`, `configs/sources.conf`, and `configs/audit-deps.conf`
+
+---
+
+## Package Management (`pacman` / `bozopkg`)
+
+- **`pacman -Sy`** (`bozopkg -Sy`) — Sync package databases from `/etc/pacman.d/mirrorlist`.
+- **`pacman -S <pkg>`** (`bozopkg -S <pkg>`) — Install packages into `bbozos`.
+- **`makepkg -f` + `pacman -U <pkg>.pkg.tar.*`** — Build custom packages from `pkgbuilds/` (configured in `/etc/makepkg.conf` to use `/usr/src/{sources,makepkg,packages}`).
+- **`pkgbuilds/bbozos-base/PKGBUILD`** — Meta-package declaring `provides=(...)` for all source-compiled base components so `pacman` resolves dependencies without overwriting custom base libraries.
+
+---
+
+## Tracked Upstream Sources (`configs/sources.conf`)
+
+| Package | Version |
+| :--- | :--- |
+| `linux` | `7.3.7` |
+| `glibc` | `2.44` |
+| `binutils` | `2.47` |
+| `gcc` | `16.2.0` |
+| `bash` | `5.3` |
+| `coreutils` | `9.12` |
+| `gawk` | `5.4.2` |
+| `grep` | `3.12` |
+| `sed` | `4.10` |
+| `findutils` | `4.11.0` |
+| `tar` | `1.35` |
+| `gzip` | `1.15` |
+| `xz` | `5.8.5` |
+| `zstd` | `1.6.0` |
+| `zlib` | `1.4` |
+| `ncurses` | `6.6` |
+| `make` | `4.4` |
+| `bison` | `3.8` |
+| `gperf` | `3.3` |
+| `gettext` | `1.0` |
+| `nano` | `9.3` |
+| `procps-ng` | `4.0.7` |
+| `util-linux` | `2.42.4` |
+| `iproute2` | `7.3.0` |
+| `iputils` | `20250605` |
+| `libcap` | `2.78` |
+| `libxcrypt` | `4.5.2` |
+| `elfutils` | `0.197` |
+| `file` | `5.48` |
+| `systemd` | `263-rc2` |
+| `libarchive` | `3.8.11` |
+| `nettle` | `4.0` |
+| `openssl` | `4.1.1` |
+| `curl` | `8.24.0` |
+| `pacman` | `7.1.0` |
