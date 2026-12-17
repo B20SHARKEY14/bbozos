@@ -4,7 +4,7 @@ set -euo pipefail
 WORK_DIR="${MESON_SOURCE_ROOT:-$(cd "$(dirname -- "$0")/.." && pwd)}"
 SYSROOT="$WORK_DIR/rootfs"
 CONF_FILE="$WORK_DIR/configs/audit-deps.conf"
-LIB_PATHS="$SYSROOT/lib:$SYSROOT/lib64:$SYSROOT/usr/lib:$SYSROOT/usr/lib64:$SYSROOT/usr/lib/x86_64-linux-gnu:$SYSROOT/usr/lib/systemd"
+LIB_PATHS="$SYSROOT/lib:$SYSROOT/lib64:$SYSROOT/usr/lib:$SYSROOT/usr/lib64:$SYSROOT/usr/lib/x86_64-linux-gnu:$SYSROOT/usr/lib/systemd:$SYSROOT/usr/lib64/gconv"
 
 echo "========================================================"
 echo "  bbozos GNU/Linux Recursive Rootfs & Dependency Audit  "
