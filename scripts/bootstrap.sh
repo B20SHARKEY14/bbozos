@@ -50,6 +50,7 @@ build_arch() {
     ln -sfn lib "$sysroot/usr/lib64" 2>/dev/null || true
 
     if [ -d "$SRC_DIR/linux-7.3.7" ]; then
+        [ -f "$SRC_DIR/linux-7.3.7/.config" ] && make -C "$SRC_DIR/linux-7.3.7" mrproper
         local kbuild="$SRC_DIR/build-linux-${arch}"
         mkdir -p "$kbuild"
         make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" INSTALL_HDR_PATH="$sysroot/usr" headers_install
