@@ -4,9 +4,10 @@ project('bbozos',
 )
 
 root = meson.project_source_root()
+arch = get_option('arch')
 sysroot = get_option('sysroot')
 if sysroot == ''
-  sysroot = root / 'rootfs'
+  sysroot = arch == 'x86_64' ? (root / 'rootfs') : (root / ('rootfs-' + arch))
 endif
 kver = get_option('kernel_ver')
 
@@ -18,10 +19,11 @@ kernel_cmd = (
   'cp "$1/src/linux-$2/arch/x86/boot/bzImage" "$1/bzImage"'
 )
 
-run_target('fetch',     command: [files('scripts/bootstrap.sh'), '--fetch'])
-run_target('bootstrap', command: [files('scripts/bootstrap.sh'), '--all'])
-run_target('kernel',    command: ['sh', '-ec', kernel_cmd, '_', root, kver])
-run_target('audit',     command: [files('scripts/audit-rootfs.sh')])
-run_target('qemu',      command: [files('scripts/run-qemu.sh')])
-run_target('iso',       command: [files('scripts/make-iso.sh')])
-run_target('readme',    command: [files('scripts/update-readme.py')])
+run_target('fetch',            command: [files('scripts/bootstrap.sh'), '--fetch'])
+run_target('bootstrap',        command: [files('scripts/bootstrap.sh'), '--all'])
+run_target('build-all-arches', command: [files('scripts/bootstrap.sh'), '--all-arches'])
+run_target('kernel',           command: ['sh', '-ec', kernel_cmd, '_', root, kver])
+run_target('audit',            command: [files('scripts/audit-rootfs.sh')])
+run_target('qemu',             command: [files('scripts/run-qemu.sh')])
+run_target('iso',              command: [files('scripts/make-iso.sh')])
+run_target('readme',           command: [files('scripts/update-readme.py')])

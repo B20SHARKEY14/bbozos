@@ -3,20 +3,14 @@ set -euo pipefail
 
 WORK_DIR="${MESON_SOURCE_ROOT:-$(cd "$(dirname -- "$0")/.." && pwd)}"
 SRC_DIR="$WORK_DIR/src"
-SYSROOT="$WORK_DIR/rootfs"
 MANIFEST="$WORK_DIR/configs/sources.conf"
 JOBS="$(nproc)"
 MODE="${1:---all}"
-
-mkdir -p "$SRC_DIR" \
-         "$SYSROOT"/{bin,sbin,etc,proc,sys,dev,tmp,run,root,home,var} \
-         "$SYSROOT"/usr/{bin,sbin,lib,lib64,include,share,src,local/bin,local/sbin} \
-         "$SYSROOT"/etc/ssl/certs
-
-ln -sfn lib "$SYSROOT/usr/lib64" 2>/dev/null || true
+TARGET_ARCH="${ARCH:-x86_64}"
 
 fetch_sources() {
-    echo "=== [1/2] Fetching & Extracting Upstream Sources into $SRC_DIR ==="
+    mkdir -p "$SRC_DIR"
+    echo "=== Fetching & Extracting Upstream Sources into $SRC_DIR ==="
     while IFS='|' read -r name ver archive url || [ -n "$name" ]; do
         [[ -z "$name" || "$name" =~ ^# ]] && continue
         dest="$SRC_DIR/$archive"
@@ -35,76 +29,93 @@ fetch_sources() {
     done < "$MANIFEST"
 }
 
-build_sysroot() {
-    echo "=== [2/2] Building bbozos Sysroot ($SYSROOT) & Kernel ==="
+build_arch() {
+    local arch="$1"
+    local arch_conf="$WORK_DIR/configs/arch/${arch}.conf"
+    [ -f "$arch_conf" ] || { echo "Missing $arch_conf" >&2; exit 1; }
+    source "$arch_conf"
 
-    # 1. Linux kernel headers + bzImage
+    local sysroot="$WORK_DIR/$SYSROOT"
+    local cross_prefix="" cc_bin="gcc"
+    if [ "$arch" != "x86_64" ]; then
+        cross_prefix="${TRIPLET}-"
+        cc_bin="${TRIPLET}-gcc"
+    fi
+    command -v "$cc_bin" >/dev/null 2>&1 || { echo "Missing $cc_bin for $arch" >&2; exit 1; }
+
+    echo "=== Building bbozos GNU/Linux for $arch ($TRIPLET) ==="
+    mkdir -p "$sysroot"/{bin,sbin,etc,proc,sys,dev,tmp,run,root,home,var} \
+             "$sysroot"/usr/{bin,sbin,lib,include,share,src,local/bin,local/sbin} \
+             "$sysroot"/etc/ssl/certs
+    ln -sfn lib "$sysroot/usr/lib64" 2>/dev/null || true
+
     if [ -d "$SRC_DIR/linux-7.3.7" ]; then
-        make -C "$SRC_DIR/linux-7.3.7" INSTALL_HDR_PATH="$SYSROOT/usr" headers_install
-        cp "$WORK_DIR/configs/kernel.config" "$SRC_DIR/linux-7.3.7/.config"
-        make -C "$SRC_DIR/linux-7.3.7" olddefconfig
-        make -C "$SRC_DIR/linux-7.3.7" -j"$JOBS" bzImage
-        cp "$SRC_DIR/linux-7.3.7/arch/x86/boot/bzImage" "$WORK_DIR/bzImage"
+        local kbuild="$SRC_DIR/build-linux-${arch}"
+        mkdir -p "$kbuild"
+        make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" INSTALL_HDR_PATH="$sysroot/usr" headers_install
+        if [ "$arch" = "x86_64" ]; then
+            cp "$WORK_DIR/configs/kernel.config" "$kbuild/.config"
+            make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" olddefconfig
+        else
+            make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" defconfig
+        fi
+        make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" -j"$JOBS" "$(basename "$KERNEL_IMAGE")"
+        cp "$kbuild/$KERNEL_IMAGE" "$WORK_DIR/$KERNEL_OUT"
     fi
 
-    # 2. TLS & Package Manager Stack (zlib -> libarchive -> nettle -> openssl -> curl -> pacman)
+    if [ ! -e "$sysroot/usr/lib/libc.so" ] && [ -d "$SRC_DIR/glibc-2.44" ]; then
+        rm -rf "$SRC_DIR/build-glibc-${arch}" && mkdir -p "$SRC_DIR/build-glibc-${arch}"
+        (cd "$SRC_DIR/build-glibc-${arch}" && \
+            printf 'libc_cv_forced_unwind=yes\nlibc_cv_c_cleanup=yes\n' > config.cache && \
+            BUILD_CC=gcc CC="$cc_bin" CXX="${cross_prefix}g++" AR="${cross_prefix}ar" RANLIB="${cross_prefix}ranlib" \
+            ../glibc-2.44/configure --prefix=/usr --libdir=/usr/lib --host="$GLIBC_HOST" --build="$(gcc -dumpmachine)" \
+                --with-headers="$sysroot/usr/include" --enable-kernel=5.4 --disable-werror --disable-multilib --cache-file=config.cache && \
+            make -j"$JOBS" && make DESTDIR="$sysroot" install)
+    fi
+
+    if [ -d "$SRC_DIR/zlib-1.4" ]; then
+        rm -rf "$SRC_DIR/build-zlib-${arch}" && mkdir -p "$SRC_DIR/build-zlib-${arch}"
+        (cd "$SRC_DIR/build-zlib-${arch}" && CHOST="$TRIPLET" CC="$cc_bin --sysroot=$sysroot" ../zlib-1.4/configure --prefix=/usr --shared && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+    fi
+
     if [ -d "$SRC_DIR/libarchive-3.8.11" ]; then
-        mkdir -p "$SRC_DIR/build-libarchive"
-        (cd "$SRC_DIR/build-libarchive" && \
-            ../libarchive-3.8.11/configure --prefix=/usr --libdir=/usr/lib --disable-static \
-                CC="gcc --sysroot=$SYSROOT" CPPFLAGS="--sysroot=$SYSROOT -I$SYSROOT/usr/include" LDFLAGS="--sysroot=$SYSROOT -L$SYSROOT/usr/lib" && \
-            make -j"$JOBS" && make DESTDIR="$SYSROOT" install)
+        rm -rf "$SRC_DIR/build-libarchive-${arch}" && mkdir -p "$SRC_DIR/build-libarchive-${arch}"
+        (cd "$SRC_DIR/build-libarchive-${arch}" && ../libarchive-3.8.11/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     if [ -d "$SRC_DIR/nettle-4.0" ]; then
-        mkdir -p "$SRC_DIR/build-nettle"
-        (cd "$SRC_DIR/build-nettle" && \
-            ../nettle-4.0/configure --prefix=/usr --libdir=/usr/lib --disable-static \
-                CC="gcc --sysroot=$SYSROOT" CPPFLAGS="--sysroot=$SYSROOT -I$SYSROOT/usr/include" LDFLAGS="--sysroot=$SYSROOT -L$SYSROOT/usr/lib" && \
-            make -j"$JOBS" && make DESTDIR="$SYSROOT" install)
+        rm -rf "$SRC_DIR/build-nettle-${arch}" && mkdir -p "$SRC_DIR/build-nettle-${arch}"
+        (cd "$SRC_DIR/build-nettle-${arch}" && ../nettle-4.0/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     if [ -d "$SRC_DIR/openssl-4.1.1" ]; then
-        mkdir -p "$SRC_DIR/build-openssl"
-        (cd "$SRC_DIR/build-openssl" && \
-            ../openssl-4.1.1/Configure linux-x86_64 --prefix=/usr --openssldir=/etc/ssl --libdir=lib shared no-tests \
-                CC="gcc --sysroot=$SYSROOT" && \
-            make -j"$JOBS" && make DESTDIR="$SYSROOT" install_sw install_ssldirs)
+        rm -rf "$SRC_DIR/build-openssl-${arch}" && mkdir -p "$SRC_DIR/build-openssl-${arch}"
+        (cd "$SRC_DIR/build-openssl-${arch}" && ../openssl-4.1.1/Configure "$OPENSSL_TARGET" --prefix=/usr --openssldir=/etc/ssl --libdir=lib shared no-tests CC="$cc_bin --sysroot=$sysroot" && make -j"$JOBS" && make DESTDIR="$sysroot" install_sw install_ssldirs)
     fi
 
     if [ -d "$SRC_DIR/curl-8.24.0" ]; then
-        mkdir -p "$SRC_DIR/build-curl"
-        (cd "$SRC_DIR/build-curl" && \
-            PKG_CONFIG_PATH="" PKG_CONFIG_SYSROOT_DIR="$SYSROOT" PKG_CONFIG_LIBDIR="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig" \
-            ../curl-8.24.0/configure --prefix=/usr --libdir=/usr/lib --disable-static --with-openssl \
-                --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt --without-libpsl \
-                CC="gcc --sysroot=$SYSROOT" CPPFLAGS="--sysroot=$SYSROOT -I$SYSROOT/usr/include" LDFLAGS="--sysroot=$SYSROOT -L$SYSROOT/usr/lib -Wl,-rpath-link,$SYSROOT/usr/lib" && \
-            make -j"$JOBS" && make DESTDIR="$SYSROOT" install)
+        rm -rf "$SRC_DIR/build-curl-${arch}" && mkdir -p "$SRC_DIR/build-curl-${arch}"
+        (cd "$SRC_DIR/build-curl-${arch}" && PKG_CONFIG_PATH="" PKG_CONFIG_SYSROOT_DIR="$sysroot" PKG_CONFIG_LIBDIR="$sysroot/usr/lib/pkgconfig:$sysroot/usr/share/pkgconfig" ../curl-8.24.0/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --with-openssl --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt --without-libpsl CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib -Wl,-rpath-link,$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     PAC_SRC="$(find "$SRC_DIR" -maxdepth 1 -type d -name 'pacman-*' | head -n 1)"
     if [ -n "$PAC_SRC" ]; then
         [ -f "$WORK_DIR/patches/pacman-nettle4.patch" ] && patch -d "$PAC_SRC" -N -p1 < "$WORK_DIR/patches/pacman-nettle4.patch" || true
-        rm -rf "$SRC_DIR/build-pacman"
-        PKG_CONFIG_PATH="" PKG_CONFIG_SYSROOT_DIR="$SYSROOT" PKG_CONFIG_LIBDIR="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig" \
-        meson setup "$SRC_DIR/build-pacman" "$PAC_SRC" \
-            --cross-file "$WORK_DIR/cross/x86_64-rootfs.ini" \
-            --prefix=/usr -Dcrypto=nettle -Dcurl=enabled -Dgpgme=disabled -Ddoc=disabled -Dscriptlet-shell=/bin/bash
-        ninja -C "$SRC_DIR/build-pacman"
-        DESTDIR="$SYSROOT" ninja -C "$SRC_DIR/build-pacman" install
+        rm -rf "$SRC_DIR/build-pacman-${arch}"
+        PKG_CONFIG_PATH="" PKG_CONFIG_SYSROOT_DIR="$sysroot" PKG_CONFIG_LIBDIR="$sysroot/usr/lib/pkgconfig:$sysroot/usr/share/pkgconfig" \
+        meson setup "$SRC_DIR/build-pacman-${arch}" "$PAC_SRC" --cross-file "$WORK_DIR/$CROSS_FILE" --prefix=/usr -Dcrypto=nettle -Dcurl=enabled -Dgpgme=disabled -Ddoc=disabled -Dscriptlet-shell=/bin/bash
+        ninja -C "$SRC_DIR/build-pacman-${arch}"
+        DESTDIR="$sysroot" ninja -C "$SRC_DIR/build-pacman-${arch}" install
     fi
 
-    if [ ! -s "$SYSROOT/etc/ssl/certs/ca-certificates.crt" ] && [ -s /etc/ssl/certs/ca-certificates.crt ]; then
-        cp /etc/ssl/certs/ca-certificates.crt "$SYSROOT/etc/ssl/certs/ca-certificates.crt"
-    fi
-
-    ldconfig -r "$SYSROOT" 2>/dev/null || true
-    echo "=== Bootstrap complete! Run: ninja -C build audit ==="
+    [ ! -s "$sysroot/etc/ssl/certs/ca-certificates.crt" ] && [ -s /etc/ssl/certs/ca-certificates.crt ] && cp /etc/ssl/certs/ca-certificates.crt "$sysroot/etc/ssl/certs/ca-certificates.crt"
+    echo "=== Finished $arch ($sysroot + $KERNEL_OUT) ==="
 }
 
 case "$MODE" in
-    --fetch) fetch_sources ;;
-    --build) build_sysroot ;;
-    --all)   fetch_sources; build_sysroot ;;
-    *)       echo "Usage: $0 [--fetch|--build|--all]" >&2; exit 1 ;;
+    --fetch)      fetch_sources ;;
+    --build)      build_arch "$TARGET_ARCH" ;;
+    --all)        fetch_sources; build_arch "$TARGET_ARCH" ;;
+    --all-arches) for a in x86_64 aarch64 riscv64 armv7h i686 ppc64le; do build_arch "$a"; done ;;
+    *)            echo "Usage: $0 [--fetch|--build|--all|--all-arches]" >&2; exit 1 ;;
 esac
