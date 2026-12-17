@@ -49,7 +49,7 @@ build_arch() {
              "$sysroot"/etc/ssl/certs
     ln -sfn lib "$sysroot/usr/lib64" 2>/dev/null || true
 
-    if [ -d "$SRC_DIR/linux-7.3.7" ]; then
+    if [ -d "$SRC_DIR/linux-7.3.7" ] && { [ ! -s "$WORK_DIR/$KERNEL_OUT" ] || [ ! -f "$sysroot/usr/include/linux/version.h" ]; }; then
         [ -f "$SRC_DIR/linux-7.3.7/.config" ] && make -C "$SRC_DIR/linux-7.3.7" mrproper
         local kbuild="$SRC_DIR/build-linux-${arch}"
         mkdir -p "$kbuild"
@@ -64,7 +64,7 @@ build_arch() {
         cp "$kbuild/$KERNEL_IMAGE" "$WORK_DIR/$KERNEL_OUT"
     fi
 
-    if [ ! -e "$sysroot/usr/lib/libc.so" ] && [ -d "$SRC_DIR/glibc-2.44" ]; then
+    if [ ! -e "$sysroot/usr/lib/libc.so" ] && [ ! -e "$sysroot/usr/lib/libc.so.6" ] && [ -d "$SRC_DIR/glibc-2.44" ]; then
         rm -rf "$SRC_DIR/build-glibc-${arch}" && mkdir -p "$SRC_DIR/build-glibc-${arch}"
         (cd "$SRC_DIR/build-glibc-${arch}" && \
             printf 'libc_cv_forced_unwind=yes\nlibc_cv_c_cleanup=yes\n' > config.cache && \
@@ -86,7 +86,7 @@ build_arch() {
 
     if [ -d "$SRC_DIR/nettle-4.0" ]; then
         rm -rf "$SRC_DIR/build-nettle-${arch}" && mkdir -p "$SRC_DIR/build-nettle-${arch}"
-        (cd "$SRC_DIR/build-nettle-${arch}" && ../nettle-4.0/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+        (cd "$SRC_DIR/build-nettle-${arch}" && ../nettle-4.0/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --enable-mini-gmp CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     if [ -d "$SRC_DIR/openssl-4.1.1" ]; then
