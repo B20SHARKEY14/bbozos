@@ -1,6 +1,6 @@
 project('bbozos',
-  version: '4.2.0-nightly',
-  meson_version: '>= 1.3.0',
+  version: '4.2.3-nightly',
+  meson_version: '4.2.3-nightly',
 )
 
 root = meson.project_source_root()
