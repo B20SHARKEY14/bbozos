@@ -36,7 +36,6 @@ __bbozos_start_clock() {
     (
         trap 'exit 0' TERM INT HUP
         while sleep 1; do
-            # Save cursor, move up 1 row to ┌─[HH:MM:SS TZ], overwrite timestamp in-place, restore cursor
             printf '\033[s\033[1A\r\033[3C\033[1;33m%s\033[0m\033[u' "$(date '+%H:%M:%S %Z')"
         done
     ) &

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+. /etc/os-release 2>/dev/null || true
+
+KERNEL="$(uname -r)"
+UPTIME="$(uptime -p 2>/dev/null | sed 's/^up //' || echo 'just booted')"
+MEM_USED="$(awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf "%.0f MiB / %.0f MiB", (t-a)/1024, t/1024}' /proc/meminfo 2>/dev/null)"
+PKGS="$(pacman -Qq 2>/dev/null | wc -l | tr -d ' ')"
+IP_ADDR="$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | head -n 1)"
+[ -z "$IP_ADDR" ] && IP_ADDR="offline"
+TZ_CUR="$(cat /etc/timezone 2>/dev/null || date +%Z)"
+
+C1='\e[1;36m'
+C2='\e[1;32m'
+C3='\e[1;33m'
+DIM='\e[38;5;244m'
+RST='\e[0m'
+
+printf "\n"
+printf "  ${C1} _     _                        ${RST}  ${C2}%s@%s${RST}\n" "${USER:-root}" "$(uname -n)"
+printf "  ${C1}| |__ | |__   ___ _______  ___  ${RST}  ${DIM}──────────────────────────────${RST}\n"
+printf "  ${C1}| '_ \\| '_ \\ / _ \\_  / _ \\/ __| ${RST}  ${C3}OS:${RST}       %s\n" "${PRETTY_NAME:-bbozos GNU/Linux}"
+printf "  ${C1}| |_) | |_) | (_) / / (_) \\__ \\ ${RST}  ${C3}Kernel:${RST}   %s (%s)\n" "$KERNEL" "$(uname -m)"
+printf "  ${C1}|_.__/|_.__/ \\___/___\\___/|___/ ${RST}  ${C3}Init:${RST}     systemd %s\n" "$(systemctl --version 2>/dev/null | awk 'NR==1{print $2}')"
+printf "                                    ${C3}Packages:${RST} %s (pacman)\n" "$PKGS"
+printf "                                    ${C3}Memory:${RST}   %s\n" "$MEM_USED"
+printf "                                    ${C3}Network:${RST}  %s\n" "$IP_ADDR"
+printf "                                    ${C3}Timezone:${RST} %s (%s)\n" "$TZ_CUR" "$(date '+%H:%M:%S %Z')"
+printf "\n"
