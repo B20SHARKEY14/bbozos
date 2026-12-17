@@ -1,9 +1,9 @@
 [Unit]
 Description=Show Plymouth Boot Screen
 DefaultDependencies=no
-Wants=systemd-ask-password-plymouth.path systemd-vconsole-setup.service
-After=systemd-vconsole-setup.service systemd-udev-trigger.service systemd-udevd.service
-Before=systemd-ask-password-plymouth.service
+Wants=systemd-ask-password-plymouth.path
+After=systemd-journald.socket local-fs.target
+Before=sysinit.target systemd-udev-trigger.service systemd-udevd.service systemd-ask-password-plymouth.service
 ConditionKernelCommandLine=!plymouth.enable=0
 ConditionVirtualization=!container
 IgnoreOnIsolate=true

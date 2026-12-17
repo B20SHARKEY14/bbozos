@@ -16,7 +16,6 @@ fun draw_bar(p) {
     if (p < 0.0) p = 0.0;
     if (p > 1.0) p = 1.0;
     filled = Math.Int(p * total_chars);
-    pct = Math.Int(p * 100);
     bar_str = "[";
     for (i = 0; i < total_chars; i++) {
         if (i < filled)
@@ -24,14 +23,14 @@ fun draw_bar(p) {
         else
             bar_str += ".";
     }
-    bar_str += "] " + pct + "%";
+    bar_str += "]";
     img = Image.Text(bar_str, 0.92, 0.94, 0.96, 1.0, "DejaVu Sans Mono 14");
     bar_spr.SetImage(img);
     bar_spr.SetX(Window.GetWidth() / 2 - img.GetWidth() / 2);
     bar_spr.SetY(Window.GetHeight() / 2 - img.GetHeight() / 2);
 }
 
-draw_bar(0.0);
+draw_bar(0.05);
 
 fun progress_callback(duration, progress) {
     current_progress = progress;
@@ -46,4 +45,3 @@ fun message_callback(text) {
     msg_spr.SetY(Window.GetHeight() / 2 + 35);
 }
 Plymouth.SetMessageFunction(message_callback);
-Plymouth.SetDisplayNormalFunction(message_callback);

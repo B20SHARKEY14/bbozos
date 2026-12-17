@@ -1,8 +1,11 @@
 [Unit]
 Description=Terminate Plymouth Boot Screen
-After=rc-local.service plymouth-start.service systemd-user-sessions.service
+After=rc-local.service plymouth-start.service systemd-user-sessions.service multi-user.target
+Before=getty@tty1.service
 
 [Service]
+ExecStartPre=-/usr/bin/plymouth update --status="Boot complete"
+ExecStartPre=/usr/bin/sleep 1.5
 ExecStart=-/usr/bin/plymouth quit
 Type=oneshot
 RemainAfterExit=yes

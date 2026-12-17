@@ -1,0 +1,17 @@
+[Unit]
+Description=bbozos Full-Width fbcon Boot Progress Bar
+DefaultDependencies=no
+After=systemd-journald.socket local-fs.target
+Before=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bbozos-fbbar
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=no
+TTYVHangup=no
+
+[Install]
+WantedBy=multi-user.target
