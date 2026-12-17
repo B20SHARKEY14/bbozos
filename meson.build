@@ -1,5 +1,5 @@
 project('bbozos',
-  version: '4.2.8-nightly',
+  version: '4.2.8-beta',
   meson_version: '>= 1.3.0',
 )
 
