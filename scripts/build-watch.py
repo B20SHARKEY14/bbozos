@@ -160,7 +160,7 @@ def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
     arch = arch_cfg["ARCH"]
 
     # Host/x86_64-only UEFI & installer tools show n/a on foreign arches
-    if pkg in HOST_EXTRA_PKGS and arch != "x86_64":
+    if pkg in UEFI_PKGS and arch != "x86_64":
         return "\033[2m--\033[0m", True
 
     done = False
@@ -347,7 +347,7 @@ def run_watched(cmd: list[str], log_path: Path) -> int:
             return 130
 
         if sys.stdout.isatty():
-            render_once(log_path, cmd)
+            render_once(log_path)
 
     summary = ROOT / "scripts" / "build-summary.py"
     if summary.is_file():
@@ -364,11 +364,11 @@ def main() -> None:
 
     log_path = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else DEFAULT_LOG
     if "--once" in sys.argv or not sys.stdout.isatty():
-        render_once(log_path, cmd)
+        render_once(log_path)
         return
     try:
         while True:
-            if render_once(log_path, cmd):
+            if render_once(log_path):
                 print("\033[1;32m[ALL ARCHITECTURES & PACKAGES COMPLETE!]\033[0m")
                 break
             time.sleep(0.5)
