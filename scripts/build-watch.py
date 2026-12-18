@@ -162,7 +162,18 @@ def scan_tail(path: Path, archs: list[dict[str, str]]) -> tuple[str, str, str]:
         if gm:
             tool, src_file = gm.groups()
             cur_op = "CXX" if tool == "g++" else ("AR" if tool in ("ar", "ranlib") else "CC")
-            cur_target = Path(src_file).name
+            sp = Path(src_file)
+            if not sp.is_absolute() and cur_arch and " (" not in cur_arch:
+                # Resolve relative to src/build-<pkg>-<arch> if present
+                for bdir in sorted((ROOT / "src").glob(f"build-*-{cur_arch}")):
+                    cand = (bdir / sp).resolve()
+                    if cand.exists():
+                        sp = cand
+                        break
+            try:
+                cur_target = str(sp.resolve().relative_to(ROOT.resolve()))
+            except Exception:
+                cur_target = src_file.lstrip("./")
         elif "Configure" in line or "configure:" in line:
             cur_op, cur_target = "CONFIG", line
         elif "meson setup" in line:
