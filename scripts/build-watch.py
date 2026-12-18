@@ -2,13 +2,15 @@
 import os
 import re
 import shutil
+import signal
+import subprocess
 import sys
 import time
 from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(os.environ.get("MESON_SOURCE_ROOT") or Path(__file__).resolve().parent.parent).resolve()
-LOG_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else ROOT / "build" / "build-all-arches.log"
+DEFAULT_LOG = ROOT / "build" / "build-all-arches.log"
 
 STAGE_GLOSSARY = {
     "CC":        "Target C Compiler (gcc -> .o)",
@@ -59,7 +61,8 @@ GCC_SRC_RE = re.compile(r"\b(?:[a-z0-9_-]+-)?(gcc|g\+\+|ar|ranlib)\b.*?\s([^\s]+
 ANSI_RE = re.compile(r"\033\[[0-9;]*m")
 
 ORDERED_ARCHS = ["x86_64", "aarch64", "riscv64", "armv7h", "i686", "ppc64le"]
-PREFERRED_PKGS = ["linux", "glibc", "zlib", "xz", "zstd", "libarchive", "nettle", "openssl", "curl", "pacman"]
+CORE_PKGS = ["linux", "glibc", "zlib", "xz", "zstd", "libarchive", "nettle", "openssl", "curl", "pacman"]
+UEFI_PKGS = ["systemd-efi", "sfdisk", "dosfstools", "e2fsprogs", "pacman-contrib"]
 
 LIB_PREFIXES = {
     "glibc":      ("libc.so",),
@@ -90,24 +93,36 @@ def load_archs() -> tuple[dict[str, str], ...]:
             ordered.append(d)
     return tuple(ordered)
 
-def discover_packages(archs: tuple[dict[str, str], ...]) -> list[str]:
-    discovered: set[str] = set(PREFERRED_PKGS)
-    src_dir = ROOT / "src"
-    if src_dir.is_dir():
-        suffixes = tuple(f"-{a['ARCH']}" for a in archs)
-        with os.scandir(src_dir) as it:
-            for entry in it:
-                if entry.is_dir() and entry.name.startswith("build-"):
-                    stem = entry.name[6:]
-                    for suf in suffixes:
-                        if stem.endswith(suf):
-                            discovered.add(stem[: -len(suf)])
-                            break
-    result = [p for p in PREFERRED_PKGS if p in discovered]
-    for p in sorted(discovered):
-        if p not in result:
-            result.append(p)
-    return result
+def select_scope(cmd: list[str] | None, log_path: Path) -> tuple[list[dict[str, str]], list[str], str]:
+    all_archs = list(load_archs())
+    cmd_str = " ".join(cmd or [])
+    head_line = ""
+    if log_path.exists():
+        try:
+            with log_path.open("r", encoding="utf-8", errors="replace") as f:
+                head_line = f.readline().strip()
+        except OSError:
+            pass
+
+    if "build-uefi-tools" in cmd_str or "UEFI & Installer Tools" in head_line:
+        x86 = [a for a in all_archs if a["ARCH"] == "x86_64"]
+        return x86, list(UEFI_PKGS), "UEFI & Installer Tools"
+
+    if "--build" in cmd_str:
+        target = os.environ.get("ARCH", "")
+        for tok in (cmd or []):
+            if tok.startswith("ARCH="):
+                target = tok.split("=", 1)[1]
+        if target:
+            filtered = [a for a in all_archs if a["ARCH"] == target]
+            if filtered:
+                return filtered, list(CORE_PKGS), f"Single-Arch ({target})"
+
+    if "kernel" in cmd_str:
+        x86 = [a for a in all_archs if a["ARCH"] == "x86_64"]
+        return x86, ["linux"], "Kernel Build (x86_64)"
+
+    return all_archs, list(CORE_PKGS), "Multi-Arch Full Matrix"
 
 def has_lib(sr: Path, prefixes: tuple[str, ...]) -> bool:
     for sub in ("usr/lib", "usr/lib64", "lib"):
@@ -144,12 +159,26 @@ def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
     sr = ROOT / arch_cfg["SYSROOT"]
     arch = arch_cfg["ARCH"]
 
+    # Host/x86_64-only UEFI & installer tools show n/a on foreign arches
+    if pkg in HOST_EXTRA_PKGS and arch != "x86_64":
+        return "\033[2m--\033[0m", True
+
     done = False
     if pkg == "linux":
         kp = ROOT / arch_cfg["KERNEL_OUT"]
         done = kp.is_file() and kp.stat().st_size > 0
     elif pkg == "pacman":
         done = (sr / "usr/bin/pacman").is_file()
+    elif pkg == "systemd-efi":
+        done = (sr / "usr/lib/systemd/boot/efi/systemd-bootx64.efi").is_file()
+    elif pkg == "sfdisk":
+        done = (sr / "usr/sbin/sfdisk").is_file()
+    elif pkg == "dosfstools":
+        done = (sr / "usr/sbin/mkfs.fat").is_file()
+    elif pkg == "e2fsprogs":
+        done = (sr / "usr/sbin/mkfs.ext4").is_file()
+    elif pkg == "pacman-contrib":
+        done = (sr / "usr/bin/rankmirrors").is_file()
     elif pkg in LIB_PREFIXES:
         done = has_lib(sr, LIB_PREFIXES[pkg])
 
@@ -157,6 +186,8 @@ def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
         return "\033[1;32mOK\033[0m", True
 
     bdir = ROOT / "src" / f"build-{pkg}-{arch}"
+    if not bdir.is_dir() and pkg == "systemd-efi":
+        bdir = ROOT / "src" / "build-systemd-efi"
     objs = count_objects_fast(bdir)
     if objs > 0:
         return f"\033[1;33m{objs}o\033[0m", False
@@ -232,17 +263,16 @@ def make_progress_bar(done: int, total: int, cols: int) -> str:
     empty = inner_w - filled
     return f"  [\033[1;32m{'█' * filled}\033[2m{'░' * empty}\033[0m]{label}"
 
-def render_once() -> bool:
+def render_once(log_path: Path, cmd: list[str] | None = None) -> bool:
     cols = max(60, shutil.get_terminal_size((100, 24)).columns)
-    archs = load_archs()
-    pkgs = discover_packages(archs)
-    cur_arch, cur_op, cur_target = scan_tail(LOG_PATH, archs)
+    archs, pkgs, mode_label = select_scope(cmd, log_path)
+    cur_arch, cur_op, cur_target = scan_tail(log_path, archs)
     op_desc = STAGE_GLOSSARY.get(cur_op, cur_op)
-    log_mb = f"{LOG_PATH.stat().st_size / (1024*1024):.1f} MiB" if LOG_PATH.exists() else "0 MiB"
+    log_mb = f"{log_path.stat().st_size / (1024*1024):.1f} MiB" if log_path.exists() else "0 MiB"
 
     arch_col = 11
-    avail = max(len(pkgs) * 5, cols - arch_col)
-    col_w = max(5, avail // len(pkgs))
+    avail = max(len(pkgs) * 4, cols - arch_col)
+    col_w = max(4, avail // len(pkgs))
     hdr_chars = max(3, col_w - 1)
 
     bar = "=" * cols
@@ -252,6 +282,7 @@ def render_once() -> bool:
         bar,
         clip("bbozos GNU/Linux Recursive Multi-Arch Build Monitor (Ctrl+C to exit)", cols).center(cols),
         bar,
+        f"  Build Mode    : \033[1;35m{mode_label}\033[0m",
         f"  Active Target : \033[1;36m{cur_arch}\033[0m  (Log size: {log_mb})",
         clip(f"  Current Stage : {cur_op:<9} ({op_desc})", cols).replace(
             f"{cur_op:<9}", f"\033[1;33m{cur_op:<9}\033[0m", 1
@@ -291,30 +322,53 @@ def render_once() -> bool:
     sys.stdout.flush()
     return done_count == total_count
 
-def pid_alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
+def run_watched(cmd: list[str], log_path: Path) -> int:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("wb") as lf:
+        proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT)
+
+        def forward_sig(signum: int, _frame: object) -> None:
+            if proc.poll() is None:
+                proc.send_signal(signum)
+
+        signal.signal(signal.SIGINT, forward_sig)
+        signal.signal(signal.SIGTERM, forward_sig)
+
+        try:
+            while proc.poll() is None:
+                if sys.stdout.isatty():
+                    render_once(log_path, cmd)
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            if proc.poll() is None:
+                proc.terminate()
+            proc.wait()
+            print("\nStopped build monitor.")
+            return 130
+
+        if sys.stdout.isatty():
+            render_once(log_path, cmd)
+
+    summary = ROOT / "scripts" / "build-summary.py"
+    if summary.is_file():
+        subprocess.run([sys.executable, str(summary), str(log_path)], check=False)
+    return proc.returncode or 0
 
 def main() -> None:
-    watch_pid = None
-    if "--pid" in sys.argv:
-        idx = sys.argv.index("--pid")
-        if idx + 1 < len(sys.argv):
-            watch_pid = int(sys.argv[idx + 1])
+    if "--run" in sys.argv:
+        idx = sys.argv.index("--run")
+        cmd = sys.argv[idx + 1 :]
+        if not cmd:
+            sys.exit("Usage: build-watch.py --run <command...>")
+        sys.exit(run_watched(cmd, DEFAULT_LOG))
 
+    log_path = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else DEFAULT_LOG
     if "--once" in sys.argv or not sys.stdout.isatty():
-        render_once()
+        render_once(log_path, cmd)
         return
     try:
         while True:
-            done = render_once()
-            if watch_pid is not None and not pid_alive(watch_pid):
-                render_once()
-                break
-            if watch_pid is None and done:
+            if render_once(log_path, cmd):
                 print("\033[1;32m[ALL ARCHITECTURES & PACKAGES COMPLETE!]\033[0m")
                 break
             time.sleep(0.5)
