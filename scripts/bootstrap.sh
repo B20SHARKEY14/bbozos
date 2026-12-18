@@ -79,6 +79,19 @@ build_arch() {
         (cd "$SRC_DIR/build-zlib-${arch}" && CHOST="$TRIPLET" CC="$cc_bin --sysroot=$sysroot" ../zlib-1.4/configure --prefix=/usr --shared && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
+    # 3b. xz (liblzma)
+    if [ ! -e "$sysroot/usr/lib/liblzma.so" ] && [ -d "$SRC_DIR/xz-5.8.5" ]; then
+        rm -rf "$SRC_DIR/build-xz-${arch}" && mkdir -p "$SRC_DIR/build-xz-${arch}"
+        (cd "$SRC_DIR/build-xz-${arch}" && ../xz-5.8.5/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --disable-doc CC="$cc_bin --sysroot=$sysroot" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+    fi
+
+    # 3c. zstd (libzstd)
+    if [ ! -e "$sysroot/usr/lib/libzstd.so" ] && [ -d "$SRC_DIR/zstd-1.6.0" ]; then
+        make -C "$SRC_DIR/zstd-1.6.0" clean >/dev/null 2>&1 || true
+        make -C "$SRC_DIR/zstd-1.6.0/lib" -j"$JOBS" CC="$cc_bin --sysroot=$sysroot" AR="${cross_prefix}ar" PREFIX=/usr LIBDIR=/usr/lib lib-release
+        make -C "$SRC_DIR/zstd-1.6.0/lib" DESTDIR="$sysroot" PREFIX=/usr LIBDIR=/usr/lib install
+    fi
+
     if [ -d "$SRC_DIR/libarchive-3.8.11" ]; then
         rm -rf "$SRC_DIR/build-libarchive-${arch}" && mkdir -p "$SRC_DIR/build-libarchive-${arch}"
         (cd "$SRC_DIR/build-libarchive-${arch}" && ac_cv_func_arc4random_buf=yes ac_cv_func_fchdir=yes ac_cv_func_fstatat=yes ac_cv_func_openat=yes ac_cv_func_futimens=yes ac_cv_func_utimensat=yes ac_cv_header_fcntl_h=yes ac_cv_func_wcslen=yes ac_cv_func_wmemcmp=yes ac_cv_func_wmemcpy=yes ac_cv_func_wmemmove=yes ac_cv_func_wmemset=yes ../libarchive-3.8.11/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --without-xml2 --without-expat --without-openssl --without-nettle --without-bz2lib --without-lz4 --without-lzo2 --without-iconv CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
