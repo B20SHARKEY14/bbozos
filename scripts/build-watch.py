@@ -171,9 +171,9 @@ def scan_tail(path: Path, archs: list[dict[str, str]]) -> tuple[str, str, str]:
                         sp = cand
                         break
             try:
-                cur_target = str(sp.resolve().relative_to(ROOT.resolve()))
+                cur_target = "/" + str(sp.resolve().relative_to(ROOT.resolve()))
             except Exception:
-                cur_target = src_file.lstrip("./")
+                cur_target = "/" + src_file.lstrip("./")
         elif "Configure" in line or "configure:" in line:
             cur_op, cur_target = "CONFIG", line
         elif "meson setup" in line:
