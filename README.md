@@ -43,6 +43,7 @@ ninja -C build audit
 - **`ninja -C build qemu`** — Packs `initrd.img` from `rootfs/` and boots `bbozos GNU/Linux` in QEMU with KVM (`--serial` supported)
 - **`ninja -C build iso`** — Builds the bootable hybrid BIOS + UEFI ISO image (`bbozos-x86_64.iso`)
 - **`ninja -C build readme`** — Regenerates `README.md` from `meson.build`, `configs/sources.conf`, and `configs/audit-deps.conf`
+- **`ninja -C build watch`** — Runs `watch` target
 
 ---
 
