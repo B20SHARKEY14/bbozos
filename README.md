@@ -2,7 +2,7 @@
 
 A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.7**, **glibc 2.44 & GCC 16.2.0**, **systemd 263-rc2**, **`pacman 7.1.0`**, **OpenSSL 4.1.1 + cURL 8.24.0**, and a **`systemd`-synced full-width `fbcon` boot progress bar**.
 
-- **Active Branch:** `nightly` | **Current Version:** `4.3.0-nightly` | **Auto-Updated:** `2026-12-17`
+- **Active Branch:** `nightly` | **Current Version:** `4.3.0-nightly` | **Auto-Updated:** `2026-12-18`
 - **Recent Tags:** `v4.3.0-nightly`, `v4.2.8-beta`, `v4.2.8-nightly`, `v4.2.7-nightly`, `v4.2.6-nightly`, `v4.2.4-nightly`
 
 ---
@@ -37,6 +37,7 @@ ninja -C build audit
 - **`ninja -C build fetch`** — Downloads & extracts all upstream tarballs listed in `configs/sources.conf` into `src/`
 - **`ninja -C build bootstrap`** — Builds kernel headers, `bzImage`, TLS stack, and `pacman` into `rootfs/`
 - **`ninja -C build build-all-arches`** — Runs `build-all-arches` target
+- **`ninja -C build build-summary`** — Runs `build-summary` target
 - **`ninja -C build kernel`** — Compiles `bzImage` (`Linux 7.3.7`) using `configs/kernel.config`
 - **`ninja -C build audit`** — Validates all 56 rules in `configs/audit-deps.conf` and recursively audits every ELF `.so` in `rootfs/`
 - **`ninja -C build qemu`** — Packs `initrd.img` from `rootfs/` and boots `bbozos GNU/Linux` in QEMU with KVM (`--serial` supported)

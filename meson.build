@@ -21,7 +21,8 @@ kernel_cmd = (
 
 run_target('fetch',            command: [files('scripts/bootstrap.sh'), '--fetch'])
 run_target('bootstrap',        command: [files('scripts/bootstrap.sh'), '--all'])
-run_target('build-all-arches', command: [files('scripts/bootstrap.sh'), '--all-arches'])
+run_target('build-all-arches', command: ['sh', '-c', 'mkdir -p "$1/build"; "$1/scripts/bootstrap.sh" --all-arches 2>&1 | tee "$1/build/build-all-arches.log"; rc=${PIPESTATUS:-$?}; python3 "$1/scripts/build-summary.py" "$1/build/build-all-arches.log" || true; exit $rc', '_', root])
+run_target('build-summary',    command: [files('scripts/build-summary.py')])
 run_target('kernel',           command: ['sh', '-ec', kernel_cmd, '_', root, kver])
 run_target('audit',            command: [files('scripts/audit-rootfs.sh')])
 run_target('qemu',             command: [files('scripts/run-qemu.sh')])
