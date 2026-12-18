@@ -81,6 +81,7 @@ build_arch() {
 
     # 3b. xz (liblzma)
     if [ ! -e "$sysroot/usr/lib/liblzma.so" ] && [ -d "$SRC_DIR/xz-5.8.5" ]; then
+        [ -f "$SRC_DIR/xz-5.8.5/Makefile" ] && make -C "$SRC_DIR/xz-5.8.5" distclean >/dev/null 2>&1 || true
         rm -rf "$SRC_DIR/build-xz-${arch}" && mkdir -p "$SRC_DIR/build-xz-${arch}"
         (cd "$SRC_DIR/build-xz-${arch}" && ../xz-5.8.5/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --disable-doc CC="$cc_bin --sysroot=$sysroot" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
