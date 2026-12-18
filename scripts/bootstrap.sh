@@ -81,7 +81,7 @@ build_arch() {
 
     if [ -d "$SRC_DIR/libarchive-3.8.11" ]; then
         rm -rf "$SRC_DIR/build-libarchive-${arch}" && mkdir -p "$SRC_DIR/build-libarchive-${arch}"
-        (cd "$SRC_DIR/build-libarchive-${arch}" && ac_cv_func_arc4random_buf=yes ac_cv_header_fcntl_h=yes ac_cv_func_wcslen=yes ac_cv_func_wmemcmp=yes ac_cv_func_wmemcpy=yes ac_cv_func_wmemmove=yes ac_cv_func_wmemset=yes ../libarchive-3.8.11/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --without-xml2 --without-expat --without-openssl --without-nettle --without-bz2lib --without-lz4 --without-lzo2 --without-iconv CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+        (cd "$SRC_DIR/build-libarchive-${arch}" && ac_cv_func_arc4random_buf=yes ac_cv_func_fchdir=yes ac_cv_func_fstatat=yes ac_cv_func_openat=yes ac_cv_func_futimens=yes ac_cv_func_utimensat=yes ac_cv_header_fcntl_h=yes ac_cv_func_wcslen=yes ac_cv_func_wmemcmp=yes ac_cv_func_wmemcpy=yes ac_cv_func_wmemmove=yes ac_cv_func_wmemset=yes ../libarchive-3.8.11/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --without-xml2 --without-expat --without-openssl --without-nettle --without-bz2lib --without-lz4 --without-lzo2 --without-iconv CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     if [ -d "$SRC_DIR/nettle-4.0" ]; then
