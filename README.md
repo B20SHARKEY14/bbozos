@@ -36,14 +36,20 @@ ninja -C build audit
 
 - **`ninja -C build fetch`** — Downloads & extracts all upstream tarballs listed in `configs/sources.conf` into `src/`
 - **`ninja -C build bootstrap`** — Builds kernel headers, `bzImage`, TLS stack, and `pacman` into `rootfs/`
+- **`ninja -C build build-arch`** — Runs `build-arch` target
 - **`ninja -C build build-all-arches`** — Runs `build-all-arches` target
 - **`ninja -C build build-summary`** — Runs `build-summary` target
+- **`ninja -C build watch`** — Runs `watch` target
 - **`ninja -C build kernel`** — Compiles `bzImage` (`Linux 7.3.7`) using `configs/kernel.config`
 - **`ninja -C build audit`** — Validates all 56 rules in `configs/audit-deps.conf` and recursively audits every ELF `.so` in `rootfs/`
+- **`ninja -C build audit-all`** — Runs `audit-all` target
+- **`ninja -C build clean-builds`** — Runs `clean-builds` target
 - **`ninja -C build qemu`** — Packs `initrd.img` from `rootfs/` and boots `bbozos GNU/Linux` in QEMU with KVM (`--serial` supported)
 - **`ninja -C build iso`** — Builds the bootable hybrid BIOS + UEFI ISO image (`bbozos-x86_64.iso`)
 - **`ninja -C build readme`** — Regenerates `README.md` from `meson.build`, `configs/sources.conf`, and `configs/audit-deps.conf`
-- **`ninja -C build watch`** — Runs `watch` target
+- **`ninja -C build bump-patch`** — Runs `bump-patch` target
+- **`ninja -C build promote-beta`** — Runs `promote-beta` target
+- **`ninja -C build promote-stable`** — Runs `promote-stable` target
 
 ---
 

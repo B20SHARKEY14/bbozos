@@ -4,9 +4,10 @@ import re
 import shutil
 import sys
 import time
+from functools import lru_cache
 from pathlib import Path
 
-ROOT = Path(os.environ.get("MESON_SOURCE_ROOT") or Path(__file__).resolve().parent.parent)
+ROOT = Path(os.environ.get("MESON_SOURCE_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 LOG_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else ROOT / "build" / "build-all-arches.log"
 
 STAGE_GLOSSARY = {
@@ -55,10 +56,24 @@ STAGE_GLOSSARY = {
 
 OP_RE = re.compile(r"^\s*(" + "|".join(STAGE_GLOSSARY.keys()) + r")\s+(.+)$")
 GCC_SRC_RE = re.compile(r"\b(?:[a-z0-9_-]+-)?(gcc|g\+\+|ar|ranlib)\b.*?\s([^\s]+\.(?:c|cc|cpp|S|s|o|a))\b")
+ANSI_RE = re.compile(r"\033\[[0-9;]*m")
 
 ORDERED_ARCHS = ["x86_64", "aarch64", "riscv64", "armv7h", "i686", "ppc64le"]
+PREFERRED_PKGS = ["linux", "glibc", "zlib", "xz", "zstd", "libarchive", "nettle", "openssl", "curl", "pacman"]
 
-def load_archs() -> list[dict[str, str]]:
+LIB_PREFIXES = {
+    "glibc":      ("libc.so",),
+    "zlib":       ("libz.so",),
+    "xz":         ("liblzma.so",),
+    "zstd":       ("libzstd.so",),
+    "libarchive": ("libarchive.so",),
+    "nettle":     ("libnettle.so",),
+    "openssl":    ("libssl.so",),
+    "curl":       ("libcurl.so",),
+}
+
+@lru_cache(maxsize=1)
+def load_archs() -> tuple[dict[str, str], ...]:
     arch_dir = ROOT / "configs/arch"
     found: dict[str, dict[str, str]] = {}
     for conf in sorted(arch_dir.glob("*.conf")):
@@ -73,67 +88,83 @@ def load_archs() -> list[dict[str, str]]:
     for a, d in found.items():
         if a not in ORDERED_ARCHS:
             ordered.append(d)
-    return ordered
+    return tuple(ordered)
 
-def discover_packages(archs: list[dict[str, str]]) -> list[str]:
-    preferred = ["linux", "glibc", "zlib", "xz", "zstd", "libarchive", "nettle", "openssl", "curl", "pacman"]
-    discovered: set[str] = set(preferred)
+def discover_packages(archs: tuple[dict[str, str], ...]) -> list[str]:
+    discovered: set[str] = set(PREFERRED_PKGS)
     src_dir = ROOT / "src"
     if src_dir.is_dir():
-        for bdir in src_dir.glob("build-*"):
-            if not bdir.is_dir():
-                continue
-            name = bdir.name[len("build-"):]
-            for a in archs:
-                suffix = f"-{a['ARCH']}"
-                if name.endswith(suffix):
-                    discovered.add(name[: -len(suffix)])
-                    break
-    result = [p for p in preferred if p in discovered]
+        suffixes = tuple(f"-{a['ARCH']}" for a in archs)
+        with os.scandir(src_dir) as it:
+            for entry in it:
+                if entry.is_dir() and entry.name.startswith("build-"):
+                    stem = entry.name[6:]
+                    for suf in suffixes:
+                        if stem.endswith(suf):
+                            discovered.add(stem[: -len(suf)])
+                            break
+    result = [p for p in PREFERRED_PKGS if p in discovered]
     for p in sorted(discovered):
         if p not in result:
             result.append(p)
     return result
 
-def count_objects(bdir: Path) -> int:
+def has_lib(sr: Path, prefixes: tuple[str, ...]) -> bool:
+    for sub in ("usr/lib", "usr/lib64", "lib"):
+        ldir = sr / sub
+        if ldir.is_dir():
+            try:
+                with os.scandir(ldir) as it:
+                    for entry in it:
+                        if entry.name.startswith(prefixes):
+                            return True
+            except OSError:
+                pass
+    return False
+
+def count_objects_fast(bdir: Path) -> int:
     if not bdir.is_dir():
         return 0
     total = 0
-    for _, _, files in os.walk(bdir):
-        for fn in files:
-            if fn.endswith((".o", ".lo")):
-                total += 1
+    stack = [bdir]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append(Path(entry.path))
+                    elif entry.name.endswith((".o", ".lo")):
+                        total += 1
+        except OSError:
+            pass
     return total
 
 def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
     sr = ROOT / arch_cfg["SYSROOT"]
     arch = arch_cfg["ARCH"]
-    bdir = ROOT / "src" / f"build-{pkg}-{arch}"
 
-    checks: dict[str, bool] = {
-        "linux":      (ROOT / arch_cfg["KERNEL_OUT"]).is_file() and (ROOT / arch_cfg["KERNEL_OUT"]).stat().st_size > 0,
-        "glibc":      (sr / "usr/lib/libc.so").exists() or (sr / "usr/lib/libc.so.6").exists(),
-        "zlib":       any(sr.rglob("libz.so*")),
-        "xz":         any(sr.rglob("liblzma.so*")),
-        "zstd":       any(sr.rglob("libzstd.so*")),
-        "libarchive": any(sr.rglob("libarchive.so*")),
-        "nettle":     any(sr.rglob("libnettle.so*")),
-        "openssl":    any(sr.rglob("libssl.so*")),
-        "curl":       any(sr.rglob("libcurl.so*")),
-        "pacman":     (sr / "usr/bin/pacman").is_file(),
-    }
+    done = False
+    if pkg == "linux":
+        kp = ROOT / arch_cfg["KERNEL_OUT"]
+        done = kp.is_file() and kp.stat().st_size > 0
+    elif pkg == "pacman":
+        done = (sr / "usr/bin/pacman").is_file()
+    elif pkg in LIB_PREFIXES:
+        done = has_lib(sr, LIB_PREFIXES[pkg])
 
-    if checks.get(pkg, False):
+    if done:
         return "\033[1;32mOK\033[0m", True
 
-    objs = count_objects(bdir)
+    bdir = ROOT / "src" / f"build-{pkg}-{arch}"
+    objs = count_objects_fast(bdir)
     if objs > 0:
         return f"\033[1;33m{objs}o\033[0m", False
     if bdir.is_dir():
         return "\033[36mcfg\033[0m", False
     return "\033[2m..\033[0m", False
 
-def scan_tail(path: Path, archs: list[dict[str, str]]) -> tuple[str, str, str]:
+def scan_tail(path: Path, archs: tuple[dict[str, str], ...]) -> tuple[str, str, str]:
     cur_arch = "detecting..."
     cur_op = "RUNNING"
     cur_target = "compiling..."
@@ -143,7 +174,7 @@ def scan_tail(path: Path, archs: list[dict[str, str]]) -> tuple[str, str, str]:
     with path.open("rb") as f:
         f.seek(0, os.SEEK_END)
         size = f.tell()
-        f.seek(max(0, size - 131072), os.SEEK_SET)
+        f.seek(max(0, size - 65536), os.SEEK_SET)
         chunk = f.read().decode("utf-8", errors="replace")
 
     for raw in chunk.splitlines():
@@ -164,14 +195,13 @@ def scan_tail(path: Path, archs: list[dict[str, str]]) -> tuple[str, str, str]:
             cur_op = "CXX" if tool == "g++" else ("AR" if tool in ("ar", "ranlib") else "CC")
             sp = Path(src_file)
             if not sp.is_absolute() and cur_arch and " (" not in cur_arch:
-                # Resolve relative to src/build-<pkg>-<arch> if present
                 for bdir in sorted((ROOT / "src").glob(f"build-*-{cur_arch}")):
                     cand = (bdir / sp).resolve()
                     if cand.exists():
                         sp = cand
                         break
             try:
-                cur_target = "/" + str(sp.resolve().relative_to(ROOT.resolve()))
+                cur_target = "/" + str(sp.resolve().relative_to(ROOT))
             except Exception:
                 cur_target = "/" + src_file.lstrip("./")
         elif "Configure" in line or "configure:" in line:
@@ -193,6 +223,14 @@ def clip(text: str, max_len: int) -> str:
     if max_len <= 3:
         return text[:max(0, max_len)]
     return text if len(text) <= max_len else text[: max_len - 3] + "..."
+
+def make_progress_bar(done: int, total: int, cols: int) -> str:
+    pct = int((done * 100) / total) if total else 100
+    label = f" {done}/{total} ({pct}%)"
+    inner_w = max(10, cols - len(label) - 6)
+    filled = int((done * inner_w) / total) if total else inner_w
+    empty = inner_w - filled
+    return f"  [\033[1;32m{'█' * filled}\033[2m{'░' * empty}\033[0m]{label}"
 
 def render_once() -> bool:
     cols = max(60, shutil.get_terminal_size((100, 24)).columns)
@@ -224,14 +262,16 @@ def render_once() -> bool:
         dash,
     ]
 
-    all_done = True
+    done_count = 0
+    total_count = len(archs) * len(pkgs)
+
     for a in archs:
         row_cells = []
         for p in pkgs:
             label, done = pkg_status(a, p)
-            if not done:
-                all_done = False
-            vis = re.sub(r"\033\[[0-9;]*m", "", label)
+            if done:
+                done_count += 1
+            vis = ANSI_RE.sub("", label)
             if len(vis) >= col_w:
                 label = vis[: max(2, col_w - 1)]
                 vis = label
@@ -239,15 +279,17 @@ def render_once() -> bool:
             row_cells.append(label + pad)
         lines.append(f"  {a['ARCH']:<9}" + "".join(row_cells))
 
+    lines.append(dash)
+    lines.append(make_progress_bar(done_count, total_count, cols))
     lines.append(bar)
 
-    is_tty = sys.stdout.isatty()
-    if is_tty:
-        sys.stdout.write("\033[H\033[J" + "\n".join(lines) + "\n")
+    out = "\n".join(lines) + "\n"
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[H\033[2J" + out)
     else:
-        sys.stdout.write("\n".join(lines) + "\n")
+        sys.stdout.write(out)
     sys.stdout.flush()
-    return all_done
+    return done_count == total_count
 
 def main() -> None:
     if "--once" in sys.argv or not sys.stdout.isatty():
