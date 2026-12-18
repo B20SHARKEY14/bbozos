@@ -201,7 +201,7 @@ def render_once() -> bool:
 
     lines = [
         bar,
-        clip("  bbozos GNU/Linux Recursive Multi-Arch Build Monitor (Ctrl+C to exit)", cols),
+        clip("bbozos GNU/Linux Recursive Multi-Arch Build Monitor (Ctrl+C to exit)", cols).center(cols),
         bar,
         f"  Active Target : \033[1;36m{cur_arch}\033[0m  (Log size: {log_mb})",
         clip(f"  Current Stage : {cur_op:<9} ({op_desc})", cols).replace(
