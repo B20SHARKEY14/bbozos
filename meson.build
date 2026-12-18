@@ -19,18 +19,10 @@ kernel_cmd = (
   'cp "$1/src/linux-$2/arch/x86/boot/bzImage" "$1/bzImage"'
 )
 
-all_arches_cmd = (
-  'mkdir -p "$1/build"; ' +
-  '"$1/scripts/bootstrap.sh" --all-arches 2>&1 | tee "$1/build/build-all-arches.log"; ' +
-  'rc=${PIPESTATUS:-$?}; ' +
-  'python3 "$1/scripts/build-summary.py" "$1/build/build-all-arches.log" || true; ' +
-  'exit $rc'
-)
-
 run_target('fetch',            command: [files('scripts/bootstrap.sh'), '--fetch'])
 run_target('bootstrap',        command: [files('scripts/bootstrap.sh'), '--all'])
-run_target('build-arch',       command: ['env', 'ARCH=' + arch, files('scripts/bootstrap.sh'), '--build'])
-run_target('build-all-arches', command: ['sh', '-c', all_arches_cmd, '_', root])
+run_target('build-arch',       command: [files('scripts/run-with-watch.sh'), 'env', 'ARCH=' + arch, files('scripts/bootstrap.sh'), '--build'])
+run_target('build-all-arches', command: [files('scripts/run-with-watch.sh'), files('scripts/bootstrap.sh'), '--all-arches'])
 run_target('build-summary',    command: [files('scripts/build-summary.py')])
 run_target('watch',            command: [files('scripts/build-watch.py')])
 run_target('kernel',           command: ['sh', '-ec', kernel_cmd, '_', root, kver])

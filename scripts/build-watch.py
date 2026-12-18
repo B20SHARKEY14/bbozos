@@ -291,13 +291,30 @@ def render_once() -> bool:
     sys.stdout.flush()
     return done_count == total_count
 
+def pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
 def main() -> None:
+    watch_pid = None
+    if "--pid" in sys.argv:
+        idx = sys.argv.index("--pid")
+        if idx + 1 < len(sys.argv):
+            watch_pid = int(sys.argv[idx + 1])
+
     if "--once" in sys.argv or not sys.stdout.isatty():
         render_once()
         return
     try:
         while True:
-            if render_once():
+            done = render_once()
+            if watch_pid is not None and not pid_alive(watch_pid):
+                render_once()
+                break
+            if watch_pid is None and done:
                 print("\033[1;32m[ALL ARCHITECTURES & PACKAGES COMPLETE!]\033[0m")
                 break
             time.sleep(0.5)
