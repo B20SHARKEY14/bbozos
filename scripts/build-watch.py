@@ -124,7 +124,14 @@ def select_scope(cmd: list[str] | None, log_path: Path) -> tuple[list[dict[str, 
 
     return all_archs, list(CORE_PKGS), "Multi-Arch Full Matrix"
 
-def has_lib(sr: Path, prefixes: tuple[str, ...]) -> bool:
+def is_fresh(path: Path, min_mtime: float) -> bool:
+    try:
+        st = path.stat()
+        return st.st_size > 0 and st.st_mtime >= min_mtime
+    except OSError:
+        return False
+
+def has_lib(sr: Path, prefixes: tuple[str, ...], min_mtime: float = 0.0) -> bool:
     for sub in ("usr/lib", "usr/lib64", "lib"):
         ldir = sr / sub
         if ldir.is_dir():
@@ -132,7 +139,8 @@ def has_lib(sr: Path, prefixes: tuple[str, ...]) -> bool:
                 with os.scandir(ldir) as it:
                     for entry in it:
                         if entry.name.startswith(prefixes):
-                            return True
+                            if is_fresh(Path(entry.path), min_mtime):
+                                return True
             except OSError:
                 pass
     return False
@@ -155,32 +163,27 @@ def count_objects_fast(bdir: Path) -> int:
             pass
     return total
 
-def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
+def pkg_status(arch_cfg: dict[str, str], pkg: str, min_mtime: float = 0.0) -> tuple[str, bool]:
     sr = ROOT / arch_cfg["SYSROOT"]
     arch = arch_cfg["ARCH"]
 
-    # Host/x86_64-only UEFI & installer tools show n/a on foreign arches
-    if pkg in UEFI_PKGS and arch != "x86_64":
-        return "\033[2m--\033[0m", True
-
     done = False
     if pkg == "linux":
-        kp = ROOT / arch_cfg["KERNEL_OUT"]
-        done = kp.is_file() and kp.stat().st_size > 0
+        done = is_fresh(ROOT / arch_cfg["KERNEL_OUT"], min_mtime)
     elif pkg == "pacman":
-        done = (sr / "usr/bin/pacman").is_file()
+        done = is_fresh(sr / "usr/bin/pacman", min_mtime)
     elif pkg == "systemd-efi":
-        done = (sr / "usr/lib/systemd/boot/efi/systemd-bootx64.efi").is_file()
+        done = is_fresh(sr / "usr/lib/systemd/boot/efi/systemd-bootx64.efi", min_mtime)
     elif pkg == "sfdisk":
-        done = (sr / "usr/sbin/sfdisk").is_file()
+        done = is_fresh(sr / "usr/sbin/sfdisk", min_mtime)
     elif pkg == "dosfstools":
-        done = (sr / "usr/sbin/mkfs.fat").is_file()
+        done = is_fresh(sr / "usr/sbin/mkfs.fat", min_mtime)
     elif pkg == "e2fsprogs":
-        done = (sr / "usr/sbin/mkfs.ext4").is_file()
+        done = is_fresh(sr / "usr/sbin/mkfs.ext4", min_mtime)
     elif pkg == "pacman-contrib":
-        done = (sr / "usr/bin/rankmirrors").is_file()
+        done = is_fresh(sr / "usr/bin/rankmirrors", min_mtime)
     elif pkg in LIB_PREFIXES:
-        done = has_lib(sr, LIB_PREFIXES[pkg])
+        done = has_lib(sr, LIB_PREFIXES[pkg], min_mtime)
 
     if done:
         return "\033[1;32mOK\033[0m", True
@@ -207,7 +210,6 @@ def normalize_target_path(raw_target: str, cur_arch: str) -> str:
                 sp = cand
                 break
         else:
-            # Kernel object paths (e.g. drivers/md/dm.o) live under src/build-linux-<arch>/
             kdir = ROOT / "src" / f"build-linux-{cur_arch}"
             if kdir.is_dir() and "/" in tok:
                 sp = (kdir / sp).resolve()
@@ -323,13 +325,14 @@ def render_once(log_path: Path, cmd: list[str] | None = None) -> bool:
         dash,
     ]
 
+    min_mtime = log_path.stat().st_ctime - 5.0 if log_path.exists() else 0.0
     done_count = 0
     total_count = len(archs) * len(pkgs)
 
     for a in archs:
         row_cells = []
         for p in pkgs:
-            label, done = pkg_status(a, p)
+            label, done = pkg_status(a, p, min_mtime)
             if done:
                 done_count += 1
             vis = ANSI_RE.sub("", label)
