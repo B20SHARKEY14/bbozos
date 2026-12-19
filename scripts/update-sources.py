@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(os.environ.get("MESON_SOURCE_ROOT") or Path(__file__).resolve().parent.parent).resolve()
@@ -21,7 +22,7 @@ def ver_key(v: str) -> tuple:
 
 def fetch_text(url: str) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": "bbozos-source-updater/1.0"})
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=4) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
 def latest_github(repo: str, allow_pre: bool = False) -> str:
@@ -46,65 +47,89 @@ def latest_index(host: str, path: str, pattern: str) -> str:
         raise RuntimeError(f"No matches at {host}/{path}")
     return max(matches, key=ver_key)
 
-PACKAGES = [
-    ("linux",          "7.3.7",    "linux-{v}.tar.xz",          lambda v: build_url("cdn.kernel.org", "pub/linux/kernel", f"v{v.split('.')[0]}.x", f"linux-{v}.tar.xz"),         lambda: latest_index("cdn.kernel.org", "pub/linux/kernel/v7.x", r'linux-(7\.[0-9]+\.[0-9]+)\.tar\.xz')),
-    ("glibc",          "2.44",     "glibc-{v}.tar.xz",          lambda v: build_url("ftpmirror.gnu.org", "gnu/glibc", f"glibc-{v}.tar.xz"),                                     lambda: latest_index("ftpmirror.gnu.org", "gnu/glibc", r'glibc-(2\.[0-9]+)\.tar\.xz')),
-    ("binutils",       "2.47",     "binutils-{v}.tar.xz",       lambda v: build_url("ftpmirror.gnu.org", "gnu/binutils", f"binutils-{v}.tar.xz"),                               lambda: latest_index("ftpmirror.gnu.org", "gnu/binutils", r'binutils-(2\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz')),
-    ("gcc",            "16.2.0",   "gcc-{v}.tar.xz",            lambda v: build_url("ftpmirror.gnu.org", "gnu/gcc", f"gcc-{v}", f"gcc-{v}.tar.xz"),                             lambda: latest_index("ftpmirror.gnu.org", "gnu/gcc", r'gcc-([0-9]+\.[0-9]+\.[0-9]+)/')),
-    ("bash",           "5.3",      "bash-{v}.tar.gz",           lambda v: build_url("ftpmirror.gnu.org", "gnu/bash", f"bash-{v}.tar.gz"),                                       lambda: latest_index("ftpmirror.gnu.org", "gnu/bash", r'bash-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz')),
-    ("coreutils",      "9.12",     "coreutils-{v}.tar.xz",      lambda v: build_url("ftpmirror.gnu.org", "gnu/coreutils", f"coreutils-{v}.tar.xz"),                             lambda: latest_index("ftpmirror.gnu.org", "gnu/coreutils", r'coreutils-([0-9]+\.[0-9]+)\.tar\.xz')),
-    ("gawk",           "5.4.2",    "gawk-{v}.tar.xz",           lambda v: build_url("ftpmirror.gnu.org", "gnu/gawk", f"gawk-{v}.tar.xz"),                                       lambda: latest_index("ftpmirror.gnu.org", "gnu/gawk", r'gawk-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz')),
-    ("grep",           "3.12",     "grep-{v}.tar.xz",           lambda v: build_url("ftpmirror.gnu.org", "gnu/grep", f"grep-{v}.tar.xz"),                                       lambda: latest_index("ftpmirror.gnu.org", "gnu/grep", r'grep-([0-9]+\.[0-9]+)\.tar\.xz')),
-    ("sed",            "4.10",     "sed-{v}.tar.xz",            lambda v: build_url("ftpmirror.gnu.org", "gnu/sed", f"sed-{v}.tar.xz"),                                         lambda: latest_index("ftpmirror.gnu.org", "gnu/sed", r'sed-([0-9]+\.[0-9]+)\.tar\.xz')),
-    ("findutils",      "4.11.0",   "findutils-{v}.tar.xz",      lambda v: build_url("ftpmirror.gnu.org", "gnu/findutils", f"findutils-{v}.tar.xz"),                             lambda: latest_index("ftpmirror.gnu.org", "gnu/findutils", r'findutils-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz')),
-    ("tar",            "1.35",     "tar-{v}.tar.xz",            lambda v: build_url("ftpmirror.gnu.org", "gnu/tar", f"tar-{v}.tar.xz"),                                         lambda: latest_index("ftpmirror.gnu.org", "gnu/tar", r'tar-([0-9]+\.[0-9]+)\.tar\.xz')),
-    ("gzip",           "1.15",     "gzip-{v}.tar.xz",           lambda v: build_url("ftpmirror.gnu.org", "gnu/gzip", f"gzip-{v}.tar.xz"),                                       lambda: latest_index("ftpmirror.gnu.org", "gnu/gzip", r'gzip-([0-9]+\.[0-9]+)\.tar\.xz')),
-    ("xz",             "5.8.5",    "xz-{v}.tar.xz",             lambda v: build_url("github.com", "tukaani-project/xz/releases/download", f"v{v}", f"xz-{v}.tar.xz"),           lambda: latest_github("tukaani-project/xz")),
-    ("zstd",           "1.6.0",    "zstd-{v}.tar.gz",           lambda v: build_url("github.com", "facebook/zstd/releases/download", f"v{v}", f"zstd-{v}.tar.gz"),              lambda: latest_github("facebook/zstd")),
-    ("zlib",           "1.4",      "zlib-{v}.tar.xz",           lambda v: build_url("zlib.net", f"zlib-{v}.tar.xz"),                                                            lambda: latest_index("zlib.net", "", r'zlib-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz')),
-    ("ncurses",        "6.6",      "ncurses-{v}.tar.gz",        lambda v: build_url("ftpmirror.gnu.org", "gnu/ncurses", f"ncurses-{v}.tar.gz"),                                 lambda: latest_index("ftpmirror.gnu.org", "gnu/ncurses", r'ncurses-([0-9]+\.[0-9]+)\.tar\.gz')),
-    ("make",           "4.4",      "make-{v}.tar.gz",           lambda v: build_url("ftpmirror.gnu.org", "gnu/make", f"make-{v}.tar.gz"),                                       lambda: latest_index("ftpmirror.gnu.org", "gnu/make", r'make-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz')),
-    ("bison",          "3.8",      "bison-{v}.tar.xz",          lambda v: build_url("ftpmirror.gnu.org", "gnu/bison", f"bison-{v}.tar.xz"),                                     lambda: latest_index("ftpmirror.gnu.org", "gnu/bison", r'bison-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz')),
-    ("gperf",          "3.3",      "gperf-{v}.tar.gz",          lambda v: build_url("ftpmirror.gnu.org", "gnu/gperf", f"gperf-{v}.tar.gz"),                                     lambda: latest_index("ftpmirror.gnu.org", "gnu/gperf", r'gperf-([0-9]+\.[0-9]+)\.tar\.gz')),
-    ("gettext",        "1.0",      "gettext-{v}.tar.xz",        lambda v: build_url("ftpmirror.gnu.org", "gnu/gettext", f"gettext-{v}.tar.xz"),                                 lambda: latest_index("ftpmirror.gnu.org", "gnu/gettext", r'gettext-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz')),
-    ("nano",           "9.3",      "nano-{v}.tar.xz",           lambda v: build_url("www.nano-editor.org", f"dist/v{v.split('.')[0]}", f"nano-{v}.tar.xz"),                     lambda: latest_index("www.nano-editor.org", "download.php", r'nano-([0-9]+\.[0-9]+)\.tar\.xz')),
-    ("util-linux",     "2.42.4",   "util-linux-{v}.tar.xz",     lambda v: build_url("cdn.kernel.org", f"pub/linux/utils/util-linux/v{'.'.join(v.split('.')[:2])}", f"util-linux-{v}.tar.xz"), lambda: latest_index("cdn.kernel.org", "pub/linux/utils/util-linux/v2.42", r'util-linux-(2\.42\.[0-9]+)\.tar\.xz')),
-    ("iproute2",       "7.3.0",    "iproute2-{v}.tar.xz",       lambda v: build_url("cdn.kernel.org", "pub/linux/utils/net/iproute2", f"iproute2-{v}.tar.xz"),                  lambda: latest_index("cdn.kernel.org", "pub/linux/utils/net/iproute2", r'iproute2-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz')),
-    ("iputils",        "20250605", "iputils-{v}.tar.gz",        lambda v: build_url("github.com", "iputils/iputils/archive/refs/tags", f"{v}.tar.gz"),                          lambda: latest_index("github.com", "iputils/iputils/tags", r'tags/(20[0-9]{6})')),
-    ("libcap",         "2.78",     "libcap-{v}.tar.xz",         lambda v: build_url("cdn.kernel.org", "pub/linux/libs/security/linux-privs/libcap2", f"libcap-{v}.tar.xz"),     lambda: latest_index("cdn.kernel.org", "pub/linux/libs/security/linux-privs/libcap2", r'libcap-(2\.[0-9]+)\.tar\.xz')),
-    ("libxcrypt",      "4.5.2",    "libxcrypt-{v}.tar.xz",      lambda v: build_url("github.com", "besser82/libxcrypt/releases/download", f"v{v}", f"libxcrypt-{v}.tar.xz"),      lambda: latest_github("besser82/libxcrypt")),
-    ("elfutils",       "0.197",    "elfutils-{v}.tar.bz2",      lambda v: build_url("sourceware.org", "elfutils/ftp", v, f"elfutils-{v}.tar.bz2"),                              lambda: latest_index("sourceware.org", "elfutils/ftp", r'(0\.[0-9]+)/')),
-    ("systemd",        "263-rc2",  "systemd-{v}.tar.gz",        lambda v: build_url("github.com", "systemd/systemd/archive/refs/tags", f"v{v}.tar.gz"),                         lambda: latest_github("systemd/systemd", allow_pre=True)),
-    ("libarchive",     "3.8.11",   "libarchive-{v}.tar.xz",     lambda v: build_url("github.com", "libarchive/libarchive/releases/download", f"v{v}", f"libarchive-{v}.tar.xz"), lambda: latest_github("libarchive/libarchive")),
-    ("nettle",         "4.0",      "nettle-{v}.tar.gz",         lambda v: build_url("ftpmirror.gnu.org", "gnu/nettle", f"nettle-{v}.tar.gz"),                                   lambda: latest_index("ftpmirror.gnu.org", "gnu/nettle", r'nettle-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz')),
-    ("openssl",        "4.1.1",    "openssl-{v}.tar.gz",        lambda v: build_url("github.com", "openssl/openssl/releases/download", f"openssl-{v}", f"openssl-{v}.tar.gz"),  lambda: latest_github("openssl/openssl")),
-    ("curl",           "8.24.0",   "curl-{v}.tar.xz",           lambda v: build_url("curl.se", "download", f"curl-{v}.tar.xz"),                                                 lambda: latest_index("curl.se", "download", r'curl-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz')),
-    ("pacman",         "7.1.0",    "pacman-master.tar.gz",      lambda v: build_url("gitlab.archlinux.org", "pacman/pacman/-/archive/master/pacman-master.tar.gz"),             lambda: "7.1.0"),
-    ("dosfstools",     "4.2",      "dosfstools-{v}.tar.gz",     lambda v: build_url("github.com", "dosfstools/dosfstools/releases/download", f"v{v}", f"dosfstools-{v}.tar.gz"), lambda: latest_github("dosfstools/dosfstools")),
-    ("e2fsprogs",      "1.47.4",   "e2fsprogs-{v}.tar.xz",      lambda v: build_url("cdn.kernel.org", "pub/linux/kernel/people/tytso/e2fsprogs", f"v{v}", f"e2fsprogs-{v}.tar.xz"), lambda: latest_index("cdn.kernel.org", "pub/linux/kernel/people/tytso/e2fsprogs", r'v([0-9]+\.[0-9]+\.[0-9]+)/')),
-    ("pacman-contrib", "1.13.1",   "pacman-contrib-{v}.tar.gz", lambda v: build_url("github.com", "archlinux/pacman-contrib/archive/refs/tags", f"v{v}.tar.gz"),                lambda: latest_github("archlinux/pacman-contrib")),
-]
+PROBES = {
+    "linux":          lambda: latest_index("cdn.kernel.org", "pub/linux/kernel/v7.x", r'linux-(7\.[0-9]+\.[0-9]+)\.tar\.xz'),
+    "glibc":          lambda: latest_index("ftpmirror.gnu.org", "gnu/glibc", r'glibc-(2\.[0-9]+)\.tar\.xz'),
+    "binutils":       lambda: latest_index("ftpmirror.gnu.org", "gnu/binutils", r'binutils-(2\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'),
+    "gcc":            lambda: latest_index("ftpmirror.gnu.org", "gnu/gcc", r'gcc-([0-9]+\.[0-9]+\.[0-9]+)/'),
+    "bash":           lambda: latest_index("ftpmirror.gnu.org", "gnu/bash", r'bash-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz'),
+    "coreutils":      lambda: latest_index("ftpmirror.gnu.org", "gnu/coreutils", r'coreutils-([0-9]+\.[0-9]+)\.tar\.xz'),
+    "gawk":           lambda: latest_index("ftpmirror.gnu.org", "gnu/gawk", r'gawk-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz'),
+    "grep":           lambda: latest_index("ftpmirror.gnu.org", "gnu/grep", r'grep-([0-9]+\.[0-9]+)\.tar\.xz'),
+    "sed":            lambda: latest_index("ftpmirror.gnu.org", "gnu/sed", r'sed-([0-9]+\.[0-9]+)\.tar\.xz'),
+    "findutils":      lambda: latest_index("ftpmirror.gnu.org", "gnu/findutils", r'findutils-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz'),
+    "tar":            lambda: latest_index("ftpmirror.gnu.org", "gnu/tar", r'tar-([0-9]+\.[0-9]+)\.tar\.xz'),
+    "gzip":           lambda: latest_index("ftpmirror.gnu.org", "gnu/gzip", r'gzip-([0-9]+\.[0-9]+)\.tar\.xz'),
+    "xz":             lambda: latest_github("tukaani-project/xz"),
+    "zstd":           lambda: latest_github("facebook/zstd"),
+    "zlib":           lambda: latest_github("madler/zlib"),
+    "ncurses":        lambda: latest_index("ftpmirror.gnu.org", "gnu/ncurses", r'ncurses-([0-9]+\.[0-9]+)\.tar\.gz'),
+    "make":           lambda: latest_index("ftpmirror.gnu.org", "gnu/make", r'make-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz'),
+    "bison":          lambda: latest_index("ftpmirror.gnu.org", "gnu/bison", r'bison-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'),
+    "gperf":          lambda: latest_index("ftpmirror.gnu.org", "gnu/gperf", r'gperf-([0-9]+\.[0-9]+)\.tar\.gz'),
+    "gettext":        lambda: latest_index("ftpmirror.gnu.org", "gnu/gettext", r'gettext-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.xz'),
+    "nano":           lambda: latest_index("www.nano-editor.org", "download.php", r'nano-([0-9]+\.[0-9]+)\.tar\.xz'),
+    "util-linux":     lambda: latest_index("cdn.kernel.org", "pub/linux/utils/util-linux/v2.42", r'util-linux-(2\.42\.[0-9]+)\.tar\.xz'),
+    "iproute2":       lambda: latest_index("cdn.kernel.org", "pub/linux/utils/net/iproute2", r'iproute2-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz'),
+    "iputils":        lambda: latest_index("github.com", "iputils/iputils/tags", r'tags/(20[0-9]{6})'),
+    "libcap":         lambda: latest_index("cdn.kernel.org", "pub/linux/libs/security/linux-privs/libcap2", r'libcap-(2\.[0-9]+)\.tar\.xz'),
+    "libxcrypt":      lambda: latest_github("besser82/libxcrypt"),
+    "elfutils":       lambda: latest_index("sourceware.org", "elfutils/ftp", r'(0\.[0-9]+)/'),
+    "systemd":        lambda: latest_github("systemd/systemd", allow_pre=True),
+    "libarchive":     lambda: latest_github("libarchive/libarchive"),
+    "nettle":         lambda: latest_index("ftpmirror.gnu.org", "gnu/nettle", r'nettle-([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tar\.gz'),
+    "openssl":        lambda: latest_github("openssl/openssl"),
+    "curl":           lambda: latest_index("curl.se", "download", r'curl-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.xz'),
+    "dosfstools":     lambda: latest_github("dosfstools/dosfstools"),
+    "e2fsprogs":      lambda: latest_index("cdn.kernel.org", "pub/linux/kernel/people/tytso/e2fsprogs", r'v([0-9]+\.[0-9]+\.[0-9]+)/'),
+    "pacman-contrib": lambda: latest_github("archlinux/pacman-contrib"),
+}
 
 def main() -> None:
     check_latest = "--latest" in sys.argv
-    lines = [
-        "# bbozos GNU/Linux Base System Source Manifest",
-        "# Format: <name>|<version>|<archive-filename>|<url>",
-        "",
-    ]
-    for name, cur_v, arch_tpl, url_fn, probe_fn in PACKAGES:
-        v = cur_v
-        if check_latest:
-            try:
-                v = probe_fn()
-                if v != cur_v:
-                    print(f"  [NEWER] {name:<15} {cur_v} -> {v}")
-            except Exception:
-                v = cur_v
-        lines.append(f"{name}|{v}|{arch_tpl.format(v=v)}|{url_fn(v)}")
+    raw_lines = CONF.read_text().splitlines()
+    entries: list[tuple[int, str, str, str, str]] = []
 
-    CONF.write_text("\n".join(lines) + "\n")
-    print(f"Updated {CONF} with {len(PACKAGES)} full tarball URLs.")
+    for idx, raw in enumerate(raw_lines):
+        line = raw.strip()
+        if not line or line.startswith("#") or "|" not in line:
+            continue
+        parts = line.split("|")
+        if len(parts) >= 4:
+            entries.append((idx, parts[0].strip(), parts[1].strip(), parts[2].strip(), parts[3].strip()))
+
+    results: dict[str, str] = {}
+    if check_latest:
+        probe_items = [(name, cur_v) for _, name, cur_v, _, _ in entries if name in PROBES]
+        total = len(probe_items)
+        done = 0
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            fut_map = {pool.submit(PROBES[name]): (name, cur_v) for name, cur_v in probe_items}
+            for fut in as_completed(fut_map):
+                name, cur_v = fut_map[fut]
+                done += 1
+                sys.stderr.write(f"\r  Checking upstream versions: {done}/{total} ({name})...   ")
+                sys.stderr.flush()
+                try:
+                    cand = fut.result()
+                    results[name] = cand if ver_key(cand) > ver_key(cur_v) else cur_v
+                except Exception:
+                    results[name] = cur_v
+        sys.stderr.write("\r" + " " * 60 + "\r")
+        sys.stderr.flush()
+
+    updated = 0
+    for idx, name, cur_v, archive, url in entries:
+        new_v = results.get(name, cur_v)
+        if new_v != cur_v:
+            print(f"  [NEWER] {name:<15} {cur_v} -> {new_v}")
+            archive = archive.replace(cur_v, new_v)
+            url = url.replace(cur_v, new_v)
+            updated += 1
+        raw_lines[idx] = f"{name}|{new_v}|{archive}|{url}"
+
+    CONF.write_text("\n".join(raw_lines) + "\n")
+    print(f"Manifest {CONF} checked ({updated} package(s) updated).")
 
 if __name__ == "__main__":
     main()

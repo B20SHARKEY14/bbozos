@@ -195,6 +195,27 @@ def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
         return "\033[36mcfg\033[0m", False
     return "\033[2m..\033[0m", False
 
+def normalize_target_path(raw_target: str, cur_arch: str) -> str:
+    tok = raw_target.strip().split()[0] if raw_target.strip() else ""
+    if not tok:
+        return raw_target
+    sp = Path(tok)
+    if not sp.is_absolute() and cur_arch and " (" not in cur_arch and cur_arch != "detecting...":
+        for bdir in sorted((ROOT / "src").glob(f"build-*-{cur_arch}")):
+            cand = (bdir / sp).resolve()
+            if cand.exists():
+                sp = cand
+                break
+        else:
+            # Kernel object paths (e.g. drivers/md/dm.o) live under src/build-linux-<arch>/
+            kdir = ROOT / "src" / f"build-linux-{cur_arch}"
+            if kdir.is_dir() and "/" in tok:
+                sp = (kdir / sp).resolve()
+    try:
+        return "/" + str(sp.resolve().relative_to(ROOT))
+    except Exception:
+        return "/" + tok.lstrip("./")
+
 def scan_tail(path: Path, archs: tuple[dict[str, str], ...]) -> tuple[str, str, str]:
     cur_arch = "detecting..."
     cur_op = "RUNNING"
@@ -217,7 +238,8 @@ def scan_tail(path: Path, archs: tuple[dict[str, str], ...]) -> tuple[str, str, 
 
         m = OP_RE.match(raw)
         if m:
-            cur_op, cur_target = m.group(1), m.group(2).strip()
+            cur_op = m.group(1)
+            cur_target = normalize_target_path(m.group(2), cur_arch)
             continue
 
         gm = GCC_SRC_RE.search(line)
@@ -245,6 +267,14 @@ def scan_tail(path: Path, archs: tuple[dict[str, str], ...]) -> tuple[str, str, 
     if cur_arch == "detecting...":
         for a in archs:
             if not (ROOT / a["SYSROOT"] / "usr/bin/pacman").is_file():
+                cur_arch = a["ARCH"]
+                break
+
+    if cur_arch == "detecting...":
+        for a in archs:
+            kp = ROOT / a["KERNEL_OUT"]
+            pac = ROOT / a["SYSROOT"] / "usr/bin/pacman"
+            if not (kp.is_file() and kp.stat().st_size > 0 and pac.is_file()):
                 cur_arch = a["ARCH"]
                 break
 
