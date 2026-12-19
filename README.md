@@ -2,7 +2,7 @@
 
 A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.7**, **glibc 2.44 & GCC 16.2.0**, **systemd 263-rc2**, **`pacman 7.1.0`**, **OpenSSL 4.1.1 + cURL 8.24.0**, and a **`systemd`-synced full-width `fbcon` boot progress bar**.
 
-- **Active Branch:** `nightly` | **Current Version:** `4.3.0-nightly` | **Auto-Updated:** `2026-12-18`
+- **Active Branch:** `nightly` | **Current Version:** `4.3.0-nightly` | **Auto-Updated:** `2026-12-19`
 - **Recent Tags:** `v4.3.0-nightly`, `v4.2.8-beta`, `v4.2.8-nightly`, `v4.2.7-nightly`, `v4.2.6-nightly`, `v4.2.4-nightly`
 
 ---
@@ -50,6 +50,8 @@ ninja -C build audit
 - **`ninja -C build bump-patch`** — Runs `bump-patch` target
 - **`ninja -C build promote-beta`** — Runs `promote-beta` target
 - **`ninja -C build promote-stable`** — Runs `promote-stable` target
+- **`ninja -C build build-uefi-tools`** — Runs `build-uefi-tools` target
+- **`ninja -C build sync-branches`** — Runs `sync-branches` target
 
 ---
 

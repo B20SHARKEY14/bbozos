@@ -36,3 +36,4 @@ run_target('bump-patch',       command: [files('scripts/release.sh'), 'bump-patc
 run_target('promote-beta',     command: [files('scripts/release.sh'), 'promote-beta'])
 run_target('promote-stable',   command: [files('scripts/release.sh'), 'promote-stable'])
 run_target('build-uefi-tools', command: [files('scripts/build-watch.py'), '--run', files('scripts/build-uefi-tools.sh')])
+run_target('sync-branches',    command: [files('scripts/sync-branches.sh')])
