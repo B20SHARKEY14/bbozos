@@ -55,6 +55,8 @@ ninja -C build audit
 - **`ninja -C build check-sources`** — Runs `check-sources` target
 - **`ninja -C build update-sources`** — Runs `update-sources` target
 - **`ninja -C build qemu-uefi`** — Runs `qemu-uefi` target
+- **`ninja -C build update`** — Runs `update` target
+- **`ninja -C build update-x86_64`** — Runs `update-x86_64` target
 
 ---
 
