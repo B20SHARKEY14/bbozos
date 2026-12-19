@@ -22,7 +22,7 @@ fetch_sources() {
             echo "  [HAVE] $archive"
         fi
         tar -tf "$dest" >/dev/null
-        top_dir="$(tar -tf "$dest" | head -n 1 | cut -d/ -f1)"
+        top_dir="$((tar -tf "$dest" || true) | head -n 1 | cut -d/ -f1)"
         if [ -n "$top_dir" ] && [ ! -d "$SRC_DIR/$top_dir" ]; then
             echo "  [EXT]  $archive -> src/$top_dir"
             tar -xf "$dest" -C "$SRC_DIR"
