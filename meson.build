@@ -37,3 +37,5 @@ run_target('promote-beta',     command: [files('scripts/release.sh'), 'promote-b
 run_target('promote-stable',   command: [files('scripts/release.sh'), 'promote-stable'])
 run_target('build-uefi-tools', command: [files('scripts/build-watch.py'), '--run', files('scripts/build-uefi-tools.sh')])
 run_target('sync-branches',    command: [files('scripts/sync-branches.sh')])
+run_target('check-sources',    command: [files('scripts/check-sources.sh')])
+run_target('update-sources',   command: [files('scripts/update-sources.py'), '--latest'])
