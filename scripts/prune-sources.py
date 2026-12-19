@@ -57,6 +57,11 @@ def main() -> None:
             if name != expected_dir and ver != cur_ver:
                 print(f"  [PRUNE SRC DIR] {name}/ (active: {expected_dir}/)")
                 shutil.rmtree(entry, ignore_errors=True)
+                if pkg == "linux":
+                    for kimg in ROOT.glob("*Image*"):
+                        if kimg.is_file():
+                            print(f"  [PRUNE KERNEL]  {kimg.name}")
+                            kimg.unlink()
                 b_pat = f"build-{pkg}"
                 for bdir in SRC_DIR.glob(f"{b_pat}*"):
                     if bdir.is_dir():
