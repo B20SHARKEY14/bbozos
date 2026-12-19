@@ -46,7 +46,8 @@ ENTRYEOF
 
 # Create 64 MiB FAT32 EFI System Partition image for El Torito UEFI boot
 EFI_IMG="$ISO_DIR/boot/efiboot.img"
-dd if=/dev/zero of="$EFI_IMG" bs=1M count=64 status=none
+EFI_MB=$(( $(du -sm "$WORK_DIR/bzImage" "$WORK_DIR/initrd.img" | awk '{s+=$1} END{print s}') + 32 ))
+dd if=/dev/zero of="$EFI_IMG" bs=1M count="$EFI_MB" status=none
 mkfs.fat -F 32 -n BBOZOS_ESP "$EFI_IMG" >/dev/null
 mmd -i "$EFI_IMG" ::/EFI ::/EFI/BOOT ::/loader ::/loader/entries ::/boot
 mcopy -i "$EFI_IMG" "$EFI_BOOT_BIN" ::/EFI/BOOT/BOOTX64.EFI
