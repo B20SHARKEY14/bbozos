@@ -42,3 +42,7 @@ pkg-build/
 build/
 build-*/
 *.img
+rootfs-*
+Image-*
+zImage-*
+bzImage-*
