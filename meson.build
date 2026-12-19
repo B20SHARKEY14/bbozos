@@ -39,3 +39,4 @@ run_target('build-uefi-tools', command: [files('scripts/build-watch.py'), '--run
 run_target('sync-branches',    command: [files('scripts/sync-branches.sh')])
 run_target('check-sources',    command: [files('scripts/check-sources.sh')])
 run_target('update-sources',   command: [files('scripts/update-sources.py'), '--latest'])
+run_target('qemu-uefi',        command: [files('scripts/run-qemu-uefi.sh')])
