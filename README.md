@@ -1,6 +1,6 @@
 # bbozos GNU/Linux
 
-A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.7**, **glibc 2.44 & GCC 16.2.0**, **systemd 263-rc2**, **`pacman 7.1.0`**, **OpenSSL 4.1.1 + cURL 8.24.0**, and a **`systemd`-synced full-width `fbcon` boot progress bar**.
+A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.10**, **glibc 2.44 & GCC 16.2.0**, **systemd 263-rc2**, **`pacman 7.1.0`**, **OpenSSL 4.1.1 + cURL 8.24.0**, and a **`systemd`-synced full-width `fbcon` boot progress bar**.
 
 - **Active Branch:** `stable` | **Current Version:** `4.3.0-stable` | **Auto-Updated:** `2026-12-19`
 - **Recent Tags:** `v4.3.0-nightly`, `v4.2.8-beta`, `v4.2.8-nightly`, `v4.2.7-nightly`, `v4.2.6-nightly`, `v4.2.4-nightly`
@@ -40,7 +40,7 @@ ninja -C build audit
 - **`ninja -C build build-all-arches`** — Runs `build-all-arches` target
 - **`ninja -C build build-summary`** — Runs `build-summary` target
 - **`ninja -C build watch`** — Runs `watch` target
-- **`ninja -C build kernel`** — Compiles `bzImage` (`Linux 7.3.7`) using `configs/kernel.config`
+- **`ninja -C build kernel`** — Compiles `bzImage` (`Linux 7.3.10`) using `configs/kernel.config`
 - **`ninja -C build audit`** — Validates all 56 rules in `configs/audit-deps.conf` and recursively audits every ELF `.so` in `rootfs/`
 - **`ninja -C build audit-all`** — Runs `audit-all` target
 - **`ninja -C build clean-builds`** — Runs `clean-builds` target
@@ -52,6 +52,8 @@ ninja -C build audit
 - **`ninja -C build promote-stable`** — Runs `promote-stable` target
 - **`ninja -C build build-uefi-tools`** — Runs `build-uefi-tools` target
 - **`ninja -C build sync-branches`** — Runs `sync-branches` target
+- **`ninja -C build check-sources`** — Runs `check-sources` target
+- **`ninja -C build update-sources`** — Runs `update-sources` target
 
 ---
 
@@ -68,7 +70,7 @@ ninja -C build audit
 
 | Package | Version |
 | :--- | :--- |
-| `linux` | `7.3.7` |
+| `linux` | `7.3.10` |
 | `glibc` | `2.44` |
 | `binutils` | `2.47` |
 | `gcc` | `16.2.0` |
@@ -84,22 +86,23 @@ ninja -C build audit
 | `zstd` | `1.6.0` |
 | `zlib` | `1.4` |
 | `ncurses` | `6.6` |
-| `make` | `4.4` |
-| `bison` | `3.8` |
+| `make` | `4.4.1` |
+| `bison` | `3.8.2` |
 | `gperf` | `3.3` |
 | `gettext` | `1.0` |
-| `nano` | `9.3` |
-| `procps-ng` | `4.0.7` |
+| `nano` | `9.4` |
 | `util-linux` | `2.42.4` |
 | `iproute2` | `7.3.0` |
 | `iputils` | `20250605` |
 | `libcap` | `2.78` |
 | `libxcrypt` | `4.5.2` |
 | `elfutils` | `0.197` |
-| `file` | `5.48` |
 | `systemd` | `263-rc2` |
 | `libarchive` | `3.8.11` |
 | `nettle` | `4.0` |
 | `openssl` | `4.1.1` |
 | `curl` | `8.24.0` |
 | `pacman` | `7.1.0` |
+| `dosfstools` | `4.2` |
+| `e2fsprogs` | `1.47.4` |
+| `pacman-contrib` | `1.13.1` |
