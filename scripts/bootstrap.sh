@@ -2,6 +2,7 @@
 set -euo pipefail
 
 WORK_DIR="${MESON_SOURCE_ROOT:-$(cd "$(dirname -- "$0")/.." && pwd)}"
+source "$WORK_DIR/configs/manifest.sh"
 SRC_DIR="$WORK_DIR/src"
 MANIFEST="$WORK_DIR/configs/sources.conf"
 JOBS="$(nproc)"
@@ -49,68 +50,68 @@ build_arch() {
              "$sysroot"/etc/ssl/certs
     ln -sfn lib "$sysroot/usr/lib64" 2>/dev/null || true
 
-    if [ -d "$SRC_DIR/linux-7.3.7" ] && { [ ! -s "$WORK_DIR/$KERNEL_OUT" ] || [ ! -f "$sysroot/usr/include/linux/version.h" ]; }; then
-        [ -f "$SRC_DIR/linux-7.3.7/.config" ] && make -C "$SRC_DIR/linux-7.3.7" mrproper
+    if [ -d "$SRC_DIR/linux-$(pkg_ver linux)" ] && { [ ! -s "$WORK_DIR/$KERNEL_OUT" ] || [ ! -f "$sysroot/usr/include/linux/version.h" ]; }; then
+        [ -f "$SRC_DIR/linux-$(pkg_ver linux)/.config" ] && make -C "$SRC_DIR/linux-$(pkg_ver linux)" mrproper
         local kbuild="$SRC_DIR/build-linux-${arch}"
         mkdir -p "$kbuild"
-        make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" INSTALL_HDR_PATH="$sysroot/usr" headers_install
+        make -C "$SRC_DIR/linux-$(pkg_ver linux)" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" INSTALL_HDR_PATH="$sysroot/usr" headers_install
         if [ "$arch" = "x86_64" ]; then
             cp "$WORK_DIR/configs/kernel.config" "$kbuild/.config"
-            make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" olddefconfig
+            make -C "$SRC_DIR/linux-$(pkg_ver linux)" O="$kbuild" ARCH="$LINUX_ARCH" olddefconfig
         else
-            make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" defconfig
+            make -C "$SRC_DIR/linux-$(pkg_ver linux)" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" defconfig
         fi
-        make -C "$SRC_DIR/linux-7.3.7" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" -j"$JOBS" "$(basename "$KERNEL_IMAGE")"
+        make -C "$SRC_DIR/linux-$(pkg_ver linux)" O="$kbuild" ARCH="$LINUX_ARCH" CROSS_COMPILE="$cross_prefix" -j"$JOBS" "$(basename "$KERNEL_IMAGE")"
         cp "$kbuild/$KERNEL_IMAGE" "$WORK_DIR/$KERNEL_OUT"
     fi
 
-    if [ ! -e "$sysroot/usr/lib/libc.so" ] && [ ! -e "$sysroot/usr/lib/libc.so.6" ] && [ -d "$SRC_DIR/glibc-2.44" ]; then
+    if [ ! -e "$sysroot/usr/lib/libc.so" ] && [ ! -e "$sysroot/usr/lib/libc.so.6" ] && [ -d "$SRC_DIR/glibc-$(pkg_ver glibc)" ]; then
         rm -rf "$SRC_DIR/build-glibc-${arch}" && mkdir -p "$SRC_DIR/build-glibc-${arch}"
         (cd "$SRC_DIR/build-glibc-${arch}" && \
             printf 'libc_cv_forced_unwind=yes\nlibc_cv_c_cleanup=yes\n' > config.cache && \
             BUILD_CC=gcc CC="$cc_bin" CXX="${cross_prefix}g++" AR="${cross_prefix}ar" RANLIB="${cross_prefix}ranlib" \
-            ../glibc-2.44/configure --prefix=/usr --libdir=/usr/lib --host="$GLIBC_HOST" --build="$(gcc -dumpmachine)" \
+            ../glibc-$(pkg_ver glibc)/configure --prefix=/usr --libdir=/usr/lib --host="$GLIBC_HOST" --build="$(gcc -dumpmachine)" \
                 --with-headers="$sysroot/usr/include" --enable-kernel=5.4 --disable-werror --disable-multilib --cache-file=config.cache && \
             make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
-    if [ -d "$SRC_DIR/zlib-1.4" ]; then
+    if [ -d "$SRC_DIR/zlib-$(pkg_ver zlib)" ]; then
         rm -rf "$SRC_DIR/build-zlib-${arch}" && mkdir -p "$SRC_DIR/build-zlib-${arch}"
-        (cd "$SRC_DIR/build-zlib-${arch}" && CHOST="$TRIPLET" CC="$cc_bin --sysroot=$sysroot" ../zlib-1.4/configure --prefix=/usr --shared && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+        (cd "$SRC_DIR/build-zlib-${arch}" && CHOST="$TRIPLET" CC="$cc_bin --sysroot=$sysroot" ../zlib-$(pkg_ver zlib)/configure --prefix=/usr --shared && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     # 3b. xz (liblzma)
-    if [ ! -e "$sysroot/usr/lib/liblzma.so" ] && [ -d "$SRC_DIR/xz-5.8.5" ]; then
-        [ -f "$SRC_DIR/xz-5.8.5/Makefile" ] && make -C "$SRC_DIR/xz-5.8.5" distclean >/dev/null 2>&1 || true
+    if [ ! -e "$sysroot/usr/lib/liblzma.so" ] && [ -d "$SRC_DIR/xz-$(pkg_ver xz)" ]; then
+        [ -f "$SRC_DIR/xz-$(pkg_ver xz)/Makefile" ] && make -C "$SRC_DIR/xz-$(pkg_ver xz)" distclean >/dev/null 2>&1 || true
         rm -rf "$SRC_DIR/build-xz-${arch}" && mkdir -p "$SRC_DIR/build-xz-${arch}"
-        (cd "$SRC_DIR/build-xz-${arch}" && ../xz-5.8.5/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --disable-doc CC="$cc_bin --sysroot=$sysroot" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+        (cd "$SRC_DIR/build-xz-${arch}" && ../xz-$(pkg_ver xz)/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --disable-doc CC="$cc_bin --sysroot=$sysroot" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     # 3c. zstd (libzstd)
-    if [ ! -e "$sysroot/usr/lib/libzstd.so" ] && [ -d "$SRC_DIR/zstd-1.6.0" ]; then
-        make -C "$SRC_DIR/zstd-1.6.0" clean >/dev/null 2>&1 || true
-        make -C "$SRC_DIR/zstd-1.6.0/lib" -j"$JOBS" CC="$cc_bin --sysroot=$sysroot" AR="${cross_prefix}ar" PREFIX=/usr LIBDIR=/usr/lib lib-release
-        make -C "$SRC_DIR/zstd-1.6.0/lib" DESTDIR="$sysroot" PREFIX=/usr LIBDIR=/usr/lib install
+    if [ ! -e "$sysroot/usr/lib/libzstd.so" ] && [ -d "$SRC_DIR/zstd-$(pkg_ver zstd)" ]; then
+        make -C "$SRC_DIR/zstd-$(pkg_ver zstd)" clean >/dev/null 2>&1 || true
+        make -C "$SRC_DIR/zstd-$(pkg_ver zstd)/lib" -j"$JOBS" CC="$cc_bin --sysroot=$sysroot" AR="${cross_prefix}ar" PREFIX=/usr LIBDIR=/usr/lib lib-release
+        make -C "$SRC_DIR/zstd-$(pkg_ver zstd)/lib" DESTDIR="$sysroot" PREFIX=/usr LIBDIR=/usr/lib install
     fi
 
-    if [ -d "$SRC_DIR/libarchive-3.8.11" ]; then
+    if [ -d "$SRC_DIR/libarchive-$(pkg_ver libarchive)" ]; then
         rm -rf "$SRC_DIR/build-libarchive-${arch}" && mkdir -p "$SRC_DIR/build-libarchive-${arch}"
-        (cd "$SRC_DIR/build-libarchive-${arch}" && ac_cv_func_arc4random_buf=yes ac_cv_func_fchdir=yes ac_cv_func_fstatat=yes ac_cv_func_openat=yes ac_cv_func_futimens=yes ac_cv_func_utimensat=yes ac_cv_header_fcntl_h=yes ac_cv_func_wcslen=yes ac_cv_func_wmemcmp=yes ac_cv_func_wmemcpy=yes ac_cv_func_wmemmove=yes ac_cv_func_wmemset=yes ../libarchive-3.8.11/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --without-xml2 --without-expat --without-openssl --without-nettle --without-bz2lib --without-lz4 --without-lzo2 --without-iconv CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+        (cd "$SRC_DIR/build-libarchive-${arch}" && ac_cv_func_arc4random_buf=yes ac_cv_func_fchdir=yes ac_cv_func_fstatat=yes ac_cv_func_openat=yes ac_cv_func_futimens=yes ac_cv_func_utimensat=yes ac_cv_header_fcntl_h=yes ac_cv_func_wcslen=yes ac_cv_func_wmemcmp=yes ac_cv_func_wmemcpy=yes ac_cv_func_wmemmove=yes ac_cv_func_wmemset=yes ../libarchive-$(pkg_ver libarchive)/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --without-xml2 --without-expat --without-openssl --without-nettle --without-bz2lib --without-lz4 --without-lzo2 --without-iconv CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
-    if [ -d "$SRC_DIR/nettle-4.0" ]; then
+    if [ -d "$SRC_DIR/nettle-$(pkg_ver nettle)" ]; then
         rm -rf "$SRC_DIR/build-nettle-${arch}" && mkdir -p "$SRC_DIR/build-nettle-${arch}"
-        (cd "$SRC_DIR/build-nettle-${arch}" && ../nettle-4.0/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --enable-mini-gmp CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+        (cd "$SRC_DIR/build-nettle-${arch}" && ../nettle-$(pkg_ver nettle)/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --enable-mini-gmp CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
-    if [ -d "$SRC_DIR/openssl-4.1.1" ]; then
+    if [ -d "$SRC_DIR/openssl-$(pkg_ver openssl)" ]; then
         rm -rf "$SRC_DIR/build-openssl-${arch}" && mkdir -p "$SRC_DIR/build-openssl-${arch}"
-        (cd "$SRC_DIR/build-openssl-${arch}" && ../openssl-4.1.1/Configure "$OPENSSL_TARGET" --prefix=/usr --openssldir=/etc/ssl --libdir=lib shared no-tests CC="$cc_bin --sysroot=$sysroot" && make -j"$JOBS" && make DESTDIR="$sysroot" install_sw install_ssldirs)
+        (cd "$SRC_DIR/build-openssl-${arch}" && ../openssl-$(pkg_ver openssl)/Configure "$OPENSSL_TARGET" --prefix=/usr --openssldir=/etc/ssl --libdir=lib shared no-tests CC="$cc_bin --sysroot=$sysroot" && make -j"$JOBS" && make DESTDIR="$sysroot" install_sw install_ssldirs)
     fi
 
-    if [ -d "$SRC_DIR/curl-8.24.0" ]; then
+    if [ -d "$SRC_DIR/curl-$(pkg_ver curl)" ]; then
         rm -rf "$SRC_DIR/build-curl-${arch}" && mkdir -p "$SRC_DIR/build-curl-${arch}"
-        (cd "$SRC_DIR/build-curl-${arch}" && PKG_CONFIG_PATH="" PKG_CONFIG_SYSROOT_DIR="$sysroot" PKG_CONFIG_LIBDIR="$sysroot/usr/lib/pkgconfig:$sysroot/usr/share/pkgconfig" ../curl-8.24.0/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --with-openssl --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt --without-libpsl CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib -Wl,-rpath-link,$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
+        (cd "$SRC_DIR/build-curl-${arch}" && PKG_CONFIG_PATH="" PKG_CONFIG_SYSROOT_DIR="$sysroot" PKG_CONFIG_LIBDIR="$sysroot/usr/lib/pkgconfig:$sysroot/usr/share/pkgconfig" ../curl-$(pkg_ver curl)/configure $HOST_FLAG --prefix=/usr --libdir=/usr/lib --disable-static --with-openssl --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt --without-libpsl CC="$cc_bin --sysroot=$sysroot" CPPFLAGS="--sysroot=$sysroot -I$sysroot/usr/include" LDFLAGS="--sysroot=$sysroot -L$sysroot/usr/lib -Wl,-rpath-link,$sysroot/usr/lib" && make -j"$JOBS" && make DESTDIR="$sysroot" install)
     fi
 
     PAC_SRC="$(find "$SRC_DIR" -maxdepth 1 -type d -name 'pacman-*' | head -n 1)"
