@@ -17,7 +17,7 @@ fetch_sources() {
         dest="$SRC_DIR/$archive"
         if [ ! -s "$dest" ]; then
             echo "  [GET]  $name ($ver) -> $archive"
-            curl -fL --retry 3 --connect-timeout 10 -o "$dest" "$url"
+            curl -fL -A "bbozos-bootstrap/1.0" --retry 3 --connect-timeout 10 -o "$dest" "$url"
         else
             echo "  [HAVE] $archive"
         fi
