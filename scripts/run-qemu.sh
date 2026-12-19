@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK_DIR="${MESON_SOURCE_ROOT:-$(cd "$(dirname -- "$0")/.." && pwd)}"
 ROOTFS_DIR="$WORK_DIR/rootfs"
 STAGE_DIR="$WORK_DIR/.initrd-stage"
 KERNEL="$WORK_DIR/bzImage"
@@ -44,7 +44,7 @@ if [[ -w /dev/kvm ]]; then
     KVM_ARGS=(-enable-kvm -cpu host)
 fi
 
-APPEND="rdinit=/init rootflags=size=5G systemd.show_status=true loglevel=7 console=tty1"
+APPEND="rdinit=/init rootflags=size=5G quiet loglevel=3 systemd.show_status=false console=tty1"
 DISPLAY_ARGS=(-vga std -display gtk)
 if [[ "${1:-}" == "--serial" ]]; then
     APPEND="rdinit=/init rootflags=size=5G systemd.show_status=true loglevel=7 console=tty1 console=ttyS0"

@@ -1,0 +1,8 @@
+--- a/lib/libalpm/util.c
++++ b/lib/libalpm/util.c
+@@ -1097,7 +1097,7 @@
+-	md5_digest(&ctx, MD5_DIGEST_SIZE, output);
++	md5_digest(&ctx, output);
+@@ -1156,7 +1156,7 @@
+-	sha256_digest(&ctx, SHA256_DIGEST_SIZE, output);
++	sha256_digest(&ctx, output);
