@@ -1,0 +1,57 @@
+pkgname=bbozos-base
+pkgver=4.3.0
+pkgrel=1
+pkgdesc="Base system meta-package and dependency provider for bbozos GNU/Linux"
+arch=('x86_64')
+url="https://github.com"
+license=('GPL-3.0-or-later')
+
+# Tell pacman which base packages are already compiled into bbozos rootfs
+provides=(
+  'glibc=2.44'
+  'bash=5.3'
+  'coreutils=9.12'
+  'binutils=2.47'
+  'gcc=16.2.0'
+  'gcc-libs=16.2.0'
+  'make=4.4'
+  'systemd=263'
+  'systemd-libs=263'
+  'util-linux=2.42.4'
+  'util-linux-libs=2.42.4'
+  'iproute2=7.3.0'
+  'iputils=20250605'
+  'libarchive=3.8.11'
+  'nettle=4.0'
+  'openssl=4.1.1'
+  'curl=8.24.0'
+  'ca-certificates'
+  'ncurses=6.6'
+  'zlib=1.4'
+  'xz=5.8.5'
+  'zstd=1.6.0'
+  'sed=4.10'
+  'gawk=5.4.2'
+  'grep=3.12'
+  'findutils=4.11.0'
+  'tar=1.35'
+  'gzip=1.15'
+  'nano=9.3'
+  'plymouth=26.134.222'
+  'pacman=7.1.0'
+)
+
+# Add any extra packages from your mirrors you want installed automatically
+depends=(
+  'tree'
+  'htop'
+)
+
+package() {
+  install -Dm644 /dev/stdin "$pkgdir/etc/bbozos-release" << 'REL'
+NAME="bbozos GNU/Linux"
+VERSION="0.4.1.0"
+ID=bbozos
+PRETTY_NAME="bbozos GNU/Linux 0.4.1.0"
+REL
+}
