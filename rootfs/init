@@ -11,6 +11,11 @@ mount -i -t devtmpfs none /dev
 mkdir -p /dev/pts /dev/shm
 mount -i -t devpts devpts /dev/pts
 mount -i -t tmpfs tmpfs /run
+mkdir -p /var
+mount -i -t tmpfs tmpfs /var
+mkdir -p /var/log /var/tmp /var/cache /var/lib/systemd/catalog /var/lib/pacman
+touch /var/log/wtmp /var/log/btmp /etc/.updated /usr/.updated
+chmod 0664 /var/log/wtmp && chmod 0600 /var/log/btmp
 
 [ -w /proc/sys/kernel/printk ] && echo "0 0 0 0" > /proc/sys/kernel/printk
 
