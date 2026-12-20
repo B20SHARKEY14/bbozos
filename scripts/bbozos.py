@@ -188,8 +188,8 @@ def cmd_build_uefi() -> None:
         bdir.mkdir(parents=True)
         run([str(dos_src / "configure"), "--prefix=/usr", "--sbindir=/usr/sbin", "--enable-compat-symlinks",
              f"CC=gcc --sysroot={sysroot}"], cwd=bdir)
-        run(["make", f"-j{jobs}", "SUBDIRS=src"], cwd=bdir)
-        run(["make", f"DESTDIR={sysroot}", "SUBDIRS=src", "install"], cwd=bdir)
+        run(["make", f"-j{jobs}"], cwd=bdir)
+        run(["make", f"DESTDIR={sysroot}", "install"], cwd=bdir)
 
     # 3. e2fsprogs (mkfs.ext4)
     e2f_ver = manifest["e2fsprogs"]["ver"]
@@ -220,8 +220,8 @@ def cmd_build_uefi() -> None:
         run([str(pc_src / "configure"), "--prefix=/usr", "--sysconfdir=/etc", "--localstatedir=/var",
              f"CC=gcc --sysroot={sysroot}", f"CPPFLAGS=--sysroot={sysroot} -I{sysroot}/usr/include",
              f"LDFLAGS=--sysroot={sysroot} -L{sysroot}/usr/lib"], cwd=bdir, env=env)
-        run(["make", f"-j{jobs}"], cwd=bdir)
-        run(["make", f"DESTDIR={sysroot}", "install"], cwd=bdir)
+        run(["make", f"-j{jobs}"], cwd=bdir / "src")
+        run(["make", f"DESTDIR={sysroot}", "install"], cwd=bdir / "src")
 
     state["x86_64:uefi-tools"] = sha256_files(CONF_SOURCES)
     save_state(state)
@@ -239,10 +239,10 @@ def cmd_initrd() -> None:
     list_file = BUILD_DIR / "initrd.files"
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
     list_file.write_text("\n".join(files) + "\n")
-    compressor = "pigz" if shutil.which("pigz") else "gzip"
+    comp_cmd = ["zstd", "-T0", "-3", "-q"] if shutil.which("zstd") else (["pigz", "-1"] if shutil.which("pigz") else ["gzip", "-1"])
     with list_file.open("rb") as in_f, tmp_img.open("wb") as out_f:
         p1 = subprocess.Popen(["cpio", "-o", "-H", "newc", "--quiet"], cwd=str(sysroot), stdin=in_f, stdout=subprocess.PIPE)
-        p2 = subprocess.Popen([compressor, "-1"], stdin=p1.stdout, stdout=out_f)
+        p2 = subprocess.Popen(comp_cmd, stdin=p1.stdout, stdout=out_f)
         p1.stdout.close()
         if p1.wait() != 0 or p2.wait() != 0:
             raise RuntimeError("Failed creating initrd.img")
