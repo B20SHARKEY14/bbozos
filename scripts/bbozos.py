@@ -279,32 +279,10 @@ def cmd_iso() -> None:
     (iso_dir / "loader/loader.conf").write_text("default bbozos.conf\ntimeout 3\nconsole-mode max\neditor yes\n")
     (iso_dir / "loader/entries/bbozos.conf").write_text(
         "title   bbozos GNU/Linux (Live UEFI)\nlinux   /boot/bzImage\n"
-        "initrd  /boot/initrd.img\noptions rdinit=/init quiet loglevel=0 console=tty1\n"
+        "initrd  /boot/initrd.img\noptions rdinit=/init console=ttyS0 console=tty1\n"
     )
 
-    efi_mb = ((bz.stat().st_size + initrd.stat().st_size) // (1024 * 1024)) + 32
-    efi_img = iso_dir / "boot/efiboot.img"
-    run(["dd", "if=/dev/zero", f"of={efi_img}", "bs=1M", f"count={efi_mb}", "status=none"])
-    run(["mkfs.fat", "-F", "32", "-n", "BBOZOS_ESP", str(efi_img)])
-    run(["mmd", "-i", str(efi_img), "::/EFI", "::/EFI/BOOT", "::/loader", "::/loader/entries", "::/boot"])
-    run(["mcopy", "-i", str(efi_img), str(efi_bin), "::/EFI/BOOT/BOOTX64.EFI"])
-    run(["mcopy", "-i", str(efi_img), str(iso_dir / "loader/loader.conf"), "::/loader/loader.conf"])
-    run(["mcopy", "-i", str(efi_img), str(iso_dir / "loader/entries/bbozos.conf"), "::/loader/entries/bbozos.conf"])
-    run(["mcopy", "-i", str(efi_img), str(bz), "::/boot/bzImage"])
-    run(["mcopy", "-i", str(efi_img), str(initrd), "::/boot/initrd.img"])
-
-    run([
-        "xorriso", "-as", "mkisofs",
-        "-iso-level", "3",
-        "-full-iso9660-filenames",
-        "-volid", "BBOZOS_ISO",
-        "-eltorito-alt-boot",
-        "-e", "boot/efiboot.img",
-        "-no-emul-boot",
-        "-isohybrid-gpt-basdat",
-        "-o", str(out_iso),
-        str(iso_dir),
-    ])
+    run(["grub-mkrescue", "-o", str(out_iso), str(iso_dir)])
     print(f"Created {out_iso} ({out_iso.stat().st_size / (1024*1024):.1f} MiB)")
 
 def cmd_qemu(uefi: bool = False) -> None:
@@ -315,8 +293,9 @@ def cmd_qemu(uefi: bool = False) -> None:
     disk = BUILD_DIR / "bbozos-uefi-disk.qcow2"
     if not disk.is_file():
         run(["qemu-img", "create", "-f", "qcow2", str(disk), "8G"])
-    cmd = ["qemu-system-x86_64", "-m", "2048", "-smp", "4", "-cdrom", str(out_iso),
+    cmd = ["qemu-system-x86_64", "-machine", "q35", "-m", "2048", "-smp", "4", "-cdrom", str(out_iso),
            "-drive", f"file={disk},format=qcow2,if=virtio", "-boot", "d", "-vga", "std",
+           "-serial", "stdio",
            "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0"]
     if os.access("/dev/kvm", os.W_OK):
         cmd.insert(1, "-enable-kvm")
