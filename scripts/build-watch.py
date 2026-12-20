@@ -174,7 +174,7 @@ def pkg_tar_mtime(pkg: str) -> float:
 def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
     sr = ROOT / arch_cfg["SYSROOT"]
     arch = arch_cfg["ARCH"]
-    min_mtime = pkg_tar_mtime(pkg)
+    min_mtime = 0.0
 
     done = False
     if pkg == "linux":
