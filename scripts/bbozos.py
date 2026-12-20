@@ -235,7 +235,7 @@ def cmd_initrd() -> None:
         subprocess.run(["ldconfig", "-r", str(sysroot)], check=False)
     print(f"=== Packing {out_img.name} from {sysroot} ===")
     files = sorted(os.path.relpath(os.path.join(r, f), sysroot)
-                   for r, dirs, fs in os.walk(sysroot) for f in dirs + fs)
+                   for r, dirs, fs in os.walk(sysroot, followlinks=False) for f in dirs + fs)
     list_file = BUILD_DIR / "initrd.files"
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
     list_file.write_text("\n".join(files) + "\n")
@@ -320,14 +320,33 @@ def cmd_qemu(uefi: bool = False) -> None:
     os.execvp(cmd[0], cmd)
 
 def cmd_audit() -> None:
+    req_libs = ("libc.so", "libz.so", "liblzma.so", "libzstd.so", "libarchive.so", "libnettle.so", "libssl.so", "libcurl.so")
     for cfg in load_arch_cfgs():
         sr = ROOT / cfg["SYSROOT"]
         kp = ROOT / cfg["KERNEL_OUT"]
         pac = sr / "usr/bin/pacman"
         if not (kp.is_file() and kp.stat().st_size > 0 and pac.is_file()):
             raise RuntimeError(f"Audit failed for {cfg['ARCH']}: missing kernel or pacman")
-        print(f"  [PASS] {cfg['ARCH']:<8} kernel={kp.name} ({kp.stat().st_size // (1024*1024)} MiB), pacman=OK")
-    print("[PASS] All 6 target architectures verified!")
+        lib_files = [f.name for sub in ("usr/lib", "usr/lib64", "lib") if (sr / sub).is_dir() for f in (sr / sub).iterdir()]
+        missing = [p for p in req_libs if not any(fn.startswith(p) for fn in lib_files)]
+        if missing:
+            raise RuntimeError(f"Audit failed for {cfg['ARCH']}: missing {missing}")
+        print(f"  [PASS] {cfg['ARCH']:<8} kernel={kp.name} ({kp.stat().st_size // (1024*1024)} MiB) | all 8 core libs + pacman=OK")
+
+    uefi_bins = [
+        "rootfs/usr/lib/systemd/boot/efi/systemd-bootx64.efi",
+        "rootfs/usr/sbin/sfdisk",
+        "rootfs/usr/sbin/mkfs.fat",
+        "rootfs/usr/sbin/mkfs.ext4",
+        "rootfs/usr/bin/rankmirrors",
+        "rootfs/usr/local/sbin/bbozos-install",
+        "rootfs/usr/local/bin/bbozos-update",
+    ]
+    for rel in uefi_bins:
+        if not (ROOT / rel).is_file():
+            raise RuntimeError(f"Audit failed: missing {rel}")
+    print("  [PASS] x86_64   systemd-bootx64.efi + sfdisk + mkfs.fat + mkfs.ext4 + rankmirrors + bbozos-install=OK")
+    print("[PASS] All 6 target architectures & UEFI tools 100% verified!")
 
 def main() -> None:
     sub = sys.argv[1] if len(sys.argv) > 1 else ""
