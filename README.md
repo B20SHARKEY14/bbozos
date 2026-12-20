@@ -2,7 +2,7 @@
 
 A custom-built **x86_64 GNU/Linux** distribution built from source with **Linux 7.3.10**, **glibc 2.44 & GCC 16.2.0**, **systemd 263-rc2**, **`pacman 7.1.0`**, **OpenSSL 4.1.1 + cURL 8.24.0**, and a **`systemd`-synced full-width `fbcon` boot progress bar**.
 
-- **Active Branch:** `developer` | **Current Version:** `4.3.0-dev` | **Auto-Updated:** `2026-12-19`
+- **Active Branch:** `nightly` | **Current Version:** `4.3.0-nightly` | **Auto-Updated:** `2026-12-20`
 - **Recent Tags:** `v4.3.0-nightly`, `v4.2.8-beta`, `v4.2.8-nightly`, `v4.2.7-nightly`, `v4.2.6-nightly`, `v4.2.4-nightly`
 
 ---
@@ -35,28 +35,26 @@ ninja -C build audit
 ```
 
 - **`ninja -C build fetch`** — Downloads & extracts all upstream tarballs listed in `configs/sources.conf` into `src/`
-- **`ninja -C build bootstrap`** — Builds kernel headers, `bzImage`, TLS stack, and `pacman` into `rootfs/`
+- **`ninja -C build extract-src`** — Runs `extract-src` target
+- **`ninja -C build update-sources`** — Runs `update-sources` target
+- **`ninja -C build prune-sources`** — Runs `prune-sources` target
 - **`ninja -C build build-arch`** — Runs `build-arch` target
 - **`ninja -C build build-all-arches`** — Runs `build-all-arches` target
-- **`ninja -C build build-summary`** — Runs `build-summary` target
-- **`ninja -C build watch`** — Runs `watch` target
-- **`ninja -C build kernel`** — Compiles `bzImage` (`Linux 7.3.10`) using `configs/kernel.config`
+- **`ninja -C build build-uefi-tools`** — Runs `build-uefi-tools` target
+- **`ninja -C build initrd`** — Runs `initrd` target
+- **`ninja -C build iso`** — Builds the bootable hybrid BIOS + UEFI ISO image (`bbozos-x86_64.iso`)
+- **`ninja -C build qemu`** — Packs `initrd.img` from `rootfs/` and boots `bbozos GNU/Linux` in QEMU with KVM (`--serial` supported)
+- **`ninja -C build qemu-uefi`** — Runs `qemu-uefi` target
 - **`ninja -C build audit`** — Validates all 56 rules in `configs/audit-deps.conf` and recursively audits every ELF `.so` in `rootfs/`
 - **`ninja -C build audit-all`** — Runs `audit-all` target
 - **`ninja -C build clean-builds`** — Runs `clean-builds` target
-- **`ninja -C build qemu`** — Packs `initrd.img` from `rootfs/` and boots `bbozos GNU/Linux` in QEMU with KVM (`--serial` supported)
-- **`ninja -C build iso`** — Builds the bootable hybrid BIOS + UEFI ISO image (`bbozos-x86_64.iso`)
+- **`ninja -C build build-summary`** — Runs `build-summary` target
+- **`ninja -C build watch`** — Runs `watch` target
 - **`ninja -C build readme`** — Regenerates `README.md` from `meson.build`, `configs/sources.conf`, and `configs/audit-deps.conf`
+- **`ninja -C build sync-branches`** — Runs `sync-branches` target
 - **`ninja -C build bump-patch`** — Runs `bump-patch` target
 - **`ninja -C build promote-beta`** — Runs `promote-beta` target
 - **`ninja -C build promote-stable`** — Runs `promote-stable` target
-- **`ninja -C build build-uefi-tools`** — Runs `build-uefi-tools` target
-- **`ninja -C build sync-branches`** — Runs `sync-branches` target
-- **`ninja -C build check-sources`** — Runs `check-sources` target
-- **`ninja -C build update-sources`** — Runs `update-sources` target
-- **`ninja -C build qemu-uefi`** — Runs `qemu-uefi` target
-- **`ninja -C build update`** — Runs `update` target
-- **`ninja -C build update-x86_64`** — Runs `update-x86_64` target
 
 ---
 
