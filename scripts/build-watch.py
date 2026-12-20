@@ -104,7 +104,7 @@ def select_scope(cmd: list[str] | None, log_path: Path) -> tuple[list[dict[str, 
         except OSError:
             pass
 
-    if "build-uefi-tools" in cmd_str or "UEFI & Installer Tools" in head_line:
+    if ("build-uefi-tools" in cmd_str or "build-uefi" in cmd_str) or "UEFI & Installer Tools" in head_line:
         x86 = [a for a in all_archs if a["ARCH"] == "x86_64"]
         return x86, list(UEFI_PKGS), "UEFI & Installer Tools"
 
@@ -163,9 +163,18 @@ def count_objects_fast(bdir: Path) -> int:
             pass
     return total
 
-def pkg_status(arch_cfg: dict[str, str], pkg: str, min_mtime: float = 0.0) -> tuple[str, bool]:
+def pkg_tar_mtime(pkg: str) -> float:
+    for f in (ROOT / "src").glob(f"{pkg}-*.tar.*"):
+        try:
+            return f.stat().st_mtime - 5.0
+        except OSError:
+            pass
+    return 0.0
+
+def pkg_status(arch_cfg: dict[str, str], pkg: str) -> tuple[str, bool]:
     sr = ROOT / arch_cfg["SYSROOT"]
     arch = arch_cfg["ARCH"]
+    min_mtime = pkg_tar_mtime(pkg)
 
     done = False
     if pkg == "linux":
@@ -325,14 +334,14 @@ def render_once(log_path: Path, cmd: list[str] | None = None) -> bool:
         dash,
     ]
 
-    min_mtime = log_path.stat().st_ctime - 5.0 if log_path.exists() else 0.0
+    min_mtime = max((f.stat().st_mtime for f in (ROOT / 'src').glob('*.tar.*')), default=0.0) - 5.0
     done_count = 0
     total_count = len(archs) * len(pkgs)
 
     for a in archs:
         row_cells = []
         for p in pkgs:
-            label, done = pkg_status(a, p, min_mtime)
+            label, done = pkg_status(a, p)
             if done:
                 done_count += 1
             vis = ANSI_RE.sub("", label)
@@ -358,11 +367,14 @@ def render_once(log_path: Path, cmd: list[str] | None = None) -> bool:
 def run_watched(cmd: list[str], log_path: Path) -> int:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("wb") as lf:
-        proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT)
+        proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
 
         def forward_sig(signum: int, _frame: object) -> None:
             if proc.poll() is None:
-                proc.send_signal(signum)
+                try:
+                    os.killpg(os.getpgid(proc.pid), signum)
+                except ProcessLookupError:
+                    pass
 
         signal.signal(signal.SIGINT, forward_sig)
         signal.signal(signal.SIGTERM, forward_sig)
@@ -374,7 +386,10 @@ def run_watched(cmd: list[str], log_path: Path) -> int:
                 time.sleep(0.5)
         except KeyboardInterrupt:
             if proc.poll() is None:
-                proc.terminate()
+                try:
+                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
             proc.wait()
             print("\nStopped build monitor.")
             return 130
