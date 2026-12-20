@@ -272,9 +272,18 @@ def cmd_iso() -> None:
     shutil.copy2(efi_bin, iso_dir / "EFI/BOOT/BOOTX64.EFI")
 
     (iso_dir / "boot/grub/grub.cfg").write_text(
-        'set timeout=3\nset default=0\n\nmenuentry "Boot bbozos GNU/Linux" {\n'
-        '    linux /boot/bzImage rdinit=/init quiet loglevel=0 console=tty1\n'
-        '    initrd /boot/initrd.img\n}\n'
+        'insmod all_video\n'
+        'insmod efi_gop\n'
+        'insmod efi_uga\n'
+        'set gfxmode=auto\n'
+        'set gfxpayload=keep\n'
+        'terminal_output console\n'
+        'set timeout=3\n'
+        'set default=0\n\n'
+        'menuentry "Boot bbozos GNU/Linux" {\n'
+        '    linux /boot/bzImage rdinit=/init console=tty1\n'
+        '    initrd /boot/initrd.img\n'
+        '}\n'
     )
     (iso_dir / "loader/loader.conf").write_text("default bbozos.conf\ntimeout 3\nconsole-mode max\neditor yes\n")
     (iso_dir / "loader/entries/bbozos.conf").write_text(
@@ -295,7 +304,6 @@ def cmd_qemu(uefi: bool = False) -> None:
         run(["qemu-img", "create", "-f", "qcow2", str(disk), "8G"])
     cmd = ["qemu-system-x86_64", "-machine", "q35", "-m", "2048", "-smp", "4", "-cdrom", str(out_iso),
            "-drive", f"file={disk},format=qcow2,if=virtio", "-boot", "d", "-vga", "std",
-           "-serial", "stdio",
            "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0"]
     if os.access("/dev/kvm", os.W_OK):
         cmd.insert(1, "-enable-kvm")
