@@ -293,8 +293,18 @@ def cmd_iso() -> None:
     run(["mcopy", "-i", str(efi_img), str(bz), "::/boot/bzImage"])
     run(["mcopy", "-i", str(efi_img), str(initrd), "::/boot/initrd.img"])
 
-    run(["grub-mkrescue", "-o", str(out_iso), str(iso_dir),
-         "--", "-eltorito-alt-boot", "-e", "boot/efiboot.img", "-no-emul-boot", "-isohybrid-gpt-basdat"])
+    run([
+        "xorriso", "-as", "mkisofs",
+        "-iso-level", "3",
+        "-full-iso9660-filenames",
+        "-volid", "BBOZOS_ISO",
+        "-eltorito-alt-boot",
+        "-e", "boot/efiboot.img",
+        "-no-emul-boot",
+        "-isohybrid-gpt-basdat",
+        "-o", str(out_iso),
+        str(iso_dir),
+    ])
     print(f"Created {out_iso} ({out_iso.stat().st_size / (1024*1024):.1f} MiB)")
 
 def cmd_qemu(uefi: bool = False) -> None:
