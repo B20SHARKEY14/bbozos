@@ -5,6 +5,7 @@ After=systemd-journald.socket local-fs.target
 Before=getty@tty1.service
 
 [Service]
+SuccessExitStatus=0 1
 Type=oneshot
 ExecStart=/usr/local/bin/bbozos-fbbar
 StandardInput=tty
