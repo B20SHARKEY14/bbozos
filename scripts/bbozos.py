@@ -302,7 +302,7 @@ def cmd_qemu(uefi: bool = False) -> None:
     disk = BUILD_DIR / "bbozos-uefi-disk.qcow2"
     if not disk.is_file():
         run(["qemu-img", "create", "-f", "qcow2", str(disk), "8G"])
-    cmd = ["qemu-system-x86_64", "-machine", "q35", "-m", "2048", "-smp", "4", "-cdrom", str(out_iso),
+    cmd = ["qemu-system-x86_64", "-machine", "q35", "-m", "4096", "-smp", "4", "-cdrom", str(out_iso),
            "-drive", f"file={disk},format=qcow2,if=virtio", "-boot", "d", "-vga", "std",
            "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0"]
     if os.access("/dev/kvm", os.W_OK):
