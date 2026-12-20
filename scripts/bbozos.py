@@ -280,7 +280,7 @@ def cmd_iso() -> None:
         'set timeout=3\n'
         'set default=0\n\n'
         'menuentry "Boot bbozos GNU/Linux" {\n'
-        '    linux /boot/bzImage rdinit=/init console=tty1\n'
+        '    linux /boot/bzImage rdinit=/init rw console=tty1\n'
         '    initrd /boot/initrd.img\n'
         '}\n'
     )
