@@ -256,8 +256,7 @@ def cmd_iso() -> None:
     iso_dir = ROOT / "iso"
     out_iso = ROOT / "bbozos-x86_64.iso"
 
-    if not initrd.is_file() or initrd.stat().st_mtime < (ROOT / "rootfs").stat().st_mtime:
-        cmd_initrd()
+    cmd_initrd()
     for req in (bz, initrd, efi_bin):
         if not req.is_file():
             raise FileNotFoundError(f"Missing required artifact: {req}")
@@ -333,6 +332,7 @@ def cmd_audit() -> None:
     uefi_bins = [
         "rootfs/usr/lib/systemd/boot/efi/systemd-bootx64.efi",
         "rootfs/usr/sbin/sfdisk",
+        "rootfs/usr/lib/libmount.so.1",
         "rootfs/usr/sbin/mkfs.fat",
         "rootfs/usr/sbin/mkfs.ext4",
         "rootfs/usr/bin/rankmirrors",
